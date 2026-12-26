@@ -94,8 +94,10 @@ function adminRow(g) {
       ${body}
       ${g.cancelReason ? `<div class="small muted">${esc(g.cancelReason)}</div>` : ''}
       ${g.history?.length ? `<details class="mt"><summary>History</summary><div class="hist">${g.history.slice().reverse().map(h => `<div>${fmtStamp(h.at)} · ${esc(h.what)}</div>`).join('')}</div></details>` : ''}</div>
-    <div class="acts"><span class="badge ${covBadge(g.coverage)}">${esc(g.coverage)}</span>
-      ${g.status !== 'cancelled' && !g.past ? `<button class="link" data-act="cancel-game" data-game="${g.id}">cancel game</button>` : ''}</div>
+    <div class="acts"><span class="badge ${g.status === 'rainout' ? 'b-gray' : covBadge(g.coverage)}">${esc(g.coverage)}</span>
+      ${g.status === 'rainout' ? `<button class="link" data-act="back-on" data-game="${g.id}">put back on</button>`
+        : (g.status !== 'cancelled' && !g.past ? `<button class="link" data-act="rainout" data-game="${g.id}" style="color:var(--red)">rain out</button>
+           <button class="link" data-act="cancel-game" data-game="${g.id}">cancel game</button>` : '')}</div>
   </div>`;
 }
 
@@ -120,6 +122,16 @@ async function adminCoverageClick(e) {
   if (a === 'cancel-game') {
     if (await confirmBox('Cancel this game?', `Use this for games that aren't in SportsEngine (games added by hand). If the game is in SportsEngine, cancel it there and the nightly sync will pick it up. Assigned umpires will be told.`, 'Cancel game', true))
       act(() => api('POST', `/api/admin/games/${game}/cancel`), 'Game cancelled.');
+  }
+  if (a === 'rainout') {
+    modal('Rain this game out?', `<p class="small muted">${fmtWhen(g.start)} · ${esc(matchup(g))}</p>
+      <p class="small muted">The assigned umpires come off it (no pay) and they and their parents are told. Families hear through SportsEngine. You can put it back on later.</p>
+      <label class="mt">Reason<input name="reason" value="rain" placeholder="rain"></label>`,
+      v => act(() => api('POST', `/api/admin/games/${game}/rainout`, { reason: v.reason }), 'Rained out.'), { submitLabel: 'Rain it out' });
+  }
+  if (a === 'back-on') {
+    if (await confirmBox('Put this game back on?', `${fmtWhen(g.start)} · ${esc(matchup(g))} goes back on the schedule, and the same umpires and their parents are told.`, 'Put back on'))
+      act(() => api('POST', `/api/admin/games/${game}/back-on`), 'Back on.');
   }
   if (a === 'patched-note') {
     modal('Assignor note', `<label>Note (umpire names, assignor reply)<input name="note" value="${esc(g.patchedNote || '')}"></label>`,

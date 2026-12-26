@@ -301,10 +301,19 @@ app.post('/api/admin/swaps/:id/cancel', A, h(async req => { await G.cancelSwap(r
 
 app.post('/api/admin/sync', A, h(async req => runSync({ by: req.user.email })));
 
-// ── Field closures and rainouts (board admins only) ───────────────────────────
-app.post('/api/admin/closures', A, h(async req => closures.closeFields(req.user, req.body || {})));
-app.post('/api/admin/closures/:id/reopen', A, h(async req => closures.reopen(req.user, req.params.id)));
-app.get('/api/admin/closures', A, h(async () => ({ closures: await closures.listClosures() })));
+// ── Rainouts (light): per game, by a director of its division or an admin ──────
+app.post('/api/admin/games/:id/rainout', DA, h(async req => {
+  const g = await store.get('games', req.params.id);
+  if (!g) throw new Error('Game not found.');
+  ensureManages(req.user, g);
+  return closures.rainOutGame(req.user, req.params.id, req.body?.reason);
+}));
+app.post('/api/admin/games/:id/back-on', DA, h(async req => {
+  const g = await store.get('games', req.params.id);
+  if (!g) throw new Error('Game not found.');
+  ensureManages(req.user, g);
+  return closures.restoreGame(req.user, req.params.id);
+}));
 
 // Upload the schedule exported from SportsEngine HQ (CSV) or an .ics file.
 // Each upload replaces the last one and is synced right away; later uploads

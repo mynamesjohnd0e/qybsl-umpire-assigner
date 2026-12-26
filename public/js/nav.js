@@ -5,7 +5,6 @@ import { viewToday } from './today.js';
 import { viewOpen, viewMine, viewPay } from './umpire.js';
 import { viewCoverage, viewPeople, viewPayouts, viewSync, viewMessages, viewSettings } from './admin.js';
 import { viewAccount } from './account.js';
-import { viewClosures } from './closures.js';
 import { viewTeams, viewBackup } from './data.js';
 
 async function act(fn, okMsg) {
@@ -45,7 +44,7 @@ function defaultRole(roles) {
 const ROLE_NAV = {
   umpire:   { bar: ['today', 'open', 'mine', 'pay'] },
   director: { bar: ['today', 'cov'] },
-  admin:    { bar: ['today', 'cov'], more: ['closures', 'people', 'teams', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
+  admin:    { bar: ['today', 'cov'], more: ['people', 'teams', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
   account:  { bar: ['today'] }
 };
 function navFor(role) {
@@ -69,7 +68,6 @@ const DEST = {
   msgs:     { label: 'Messages', icon: 'mail',      view: viewMessages },
   settings: { label: 'Settings', icon: 'gear',      view: viewSettings },
   account:  { label: 'Account',  icon: 'user',      view: viewAccount },
-  closures: { label: 'Closures', icon: 'cloud',     view: viewClosures },
   teams:    { label: 'Teams',    icon: 'roster',    view: viewTeams },
   backup:   { label: 'Backup',   icon: 'save',      view: viewBackup }
 };
