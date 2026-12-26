@@ -115,8 +115,7 @@ async function submitClosure(form, main) {
 async function showCommsNote(main, games, r) {
   await viewClosures(main); // refresh the list first, so the note modal is the last thing rendered
   const note = `These games are rained out — please post to families in SportsEngine:\n\n${games.map(g => `• ${gameLine(g)}`).join('\n')}`;
-  const extra = r.shiftsCancelled ? `<p class="small muted">${r.shiftsCancelled} Snack Shack shift${r.shiftsCancelled === 1 ? '' : 's'} that day were also cancelled.</p>` : '';
-  modal('Rained out — note to post', `<p class="small muted">Copy this into SportsEngine for families. (The Communications Director was also emailed, if one is set.)</p><textarea id="cl-note-out" readonly style="min-height:150px">${esc(note)}</textarea>${extra}`, null);
+  modal('Rained out — note to post', `<p class="small muted">Copy this into SportsEngine for families. (The Communications Director was also emailed, if one is set.)</p><textarea id="cl-note-out" readonly style="min-height:150px">${esc(note)}</textarea>`, null);
   const foot = $('#modal-root .foot');
   if (foot && games.length) {
     const b = document.createElement('button');

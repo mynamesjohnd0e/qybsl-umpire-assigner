@@ -10,7 +10,6 @@ import { viewCoverage, viewPeople, viewRatings, viewPayouts, viewSync, viewMessa
 import { viewAccount } from './account.js';
 import { viewViolations } from './pitching.js';
 import { viewClosures } from './closures.js';
-import { viewSnack } from './snack.js';
 import { viewTeams, viewBackup } from './data.js';
 
 async function act(fn, okMsg) {
@@ -32,18 +31,17 @@ async function boot() {
 }
 
 // ── Roles, destinations and icons ─────────────────────────────────────────────
-const ROLE_NAMES = { umpire: 'Umpire', coach: 'Coach', director: 'Division director', admin: 'Board admin', snack: 'Snack Shack' };
+const ROLE_NAMES = { umpire: 'Umpire', coach: 'Coach', director: 'Division director', admin: 'Board admin' };
 function rolesFor(me) {
   const r = [];
   if (me.umpire) r.push('umpire');
   if (me.coach) r.push('coach');
   if (me.director && (me.director.divisions || []).length) r.push('director');
   if (me.isAdmin) r.push('admin');
-  if (me.snack) r.push('snack');
   return r;
 }
 function defaultRole(roles) {
-  for (const r of ['admin', 'director', 'coach', 'umpire', 'snack']) if (roles.includes(r)) return r;
+  for (const r of ['admin', 'director', 'coach', 'umpire']) if (roles.includes(r)) return r;
   return roles[0] || 'account';
 }
 
@@ -53,8 +51,7 @@ const ROLE_NAV = {
   umpire:   { bar: ['today', 'open', 'mine', 'pay'], more: ['standings'] },
   coach:    { bar: ['today', 'coach', 'scores', 'standings'] },
   director: { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'violations', 'entersse'] },
-  admin:    { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'violations', 'closures', 'snack', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
-  snack:    { bar: ['today', 'snack'] },
+  admin:    { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'violations', 'closures', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
   account:  { bar: ['today'] }
 };
 function navFor(role) {
@@ -86,7 +83,6 @@ const DEST = {
   entersse: { label: 'Enter in SE', icon: 'send',   view: viewEnterSE },
   violations:{ label: 'Pitch alerts', icon: 'warn', view: viewViolations },
   closures: { label: 'Closures', icon: 'cloud',     view: viewClosures },
-  snack:    { label: 'Snack Shack', icon: 'cup',    view: viewSnack },
   teams:    { label: 'Teams',    icon: 'roster',    view: viewTeams },
   backup:   { label: 'Backup',   icon: 'save',      view: viewBackup },
   game:     { label: 'Game',     icon: 'calendar',  view: viewGame }

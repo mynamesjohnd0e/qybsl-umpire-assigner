@@ -52,7 +52,6 @@ const settings = () => require('../../lib/settings');
 const auth = () => require('../../lib/auth');
 const jobs = () => require('../../lib/jobs');
 const payouts = () => require('../../lib/payouts');
-const snackshack = () => require('../../lib/snackshack');
 const simulator = () => require('../../lib/simulator');
 
 async function startApp() {
@@ -113,7 +112,7 @@ async function outbox() {
 
 module.exports = {
   setupEnv, tmp, startApp, makeClient, reset, outbox,
-  clock, store, settings, auth, jobs, payouts, snackshack, simulator,
+  clock, store, settings, auth, jobs, payouts, simulator,
   ...require('./feeds'),
   world: (...a) => require('./world').buildWorld(...a)
 };

@@ -10,7 +10,7 @@ async function viewToday(main) {
   const role = S.activeRole;
   main.innerHTML = `<h2>Hi ${esc(first(S.me.name) || 'there')} 👋</h2><p class="sub">${esc(todaySub(role))}</p><div id="tbody"><p class="muted">Loading…</p></div>`;
   const body = $('#tbody');
-  const todays = { umpire: todayUmpire, coach: todayCoach, director: todayDirector, admin: todayAdmin, snack: todaySnack };
+  const todays = { umpire: todayUmpire, coach: todayCoach, director: todayDirector, admin: todayAdmin };
   try {
     if (todays[role]) await todays[role](body);
     else body.innerHTML = `<div class="empty">You're all set. Use the buttons at the bottom to get around.</div>`;
@@ -18,7 +18,7 @@ async function viewToday(main) {
 }
 function todaySub(role) {
   return ({ umpire: 'Your games, open spots and pay at a glance.', coach: 'What needs you for your team right now.',
-    director: 'What needs a decision in your division.', admin: 'The league at a glance.', snack: 'Snack Shack sign-ups.' }[role]) || 'Welcome.';
+    director: 'What needs a decision in your division.', admin: 'The league at a glance.' }[role]) || 'Welcome.';
 }
 function tileGrid(list) { return `<div class="stats">${list.filter(Boolean).join('')}</div>`; }
 function tile(n, label, dest, cls) {
@@ -91,17 +91,4 @@ async function todayAdmin(body) {
   bindGo(body);
   soonNote(body, `Last schedule sync: ${d.lastRun ? fmtStamp(d.lastRun.at) : 'never'}.`);
 }
-async function todaySnack(body) {
-  let d;
-  try { d = await api('GET', '/api/admin/snack'); } catch (e) { body.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; return; }
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
-  const upcoming = (d.shifts || []).filter(s => !s.cancelled && s.date >= today);
-  const unfilled = upcoming.filter(s => (s.spotsLeft || 0) > 0).length;
-  body.innerHTML = tileGrid([
-    tile(unfilled, 'Shifts needing volunteers', 'snack', unfilled ? 'bad' : ''),
-    tile(upcoming.length, 'Upcoming shifts', 'snack')
-  ]);
-  bindGo(body);
-}
-
 export { viewToday };
