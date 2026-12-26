@@ -1,7 +1,7 @@
 {
   "name": "qybsl-umpire-assigner",
   "version": "1.0.0",
-  "description": "Quincy Youth Baseball - League Operations: umpire scheduling, teams, rosters, scores and more for QYBSL",
+  "description": "Quincy Youth Baseball & Softball (QYBSL) umpire scheduling: schedule import, Farm student sign-ups, patched-division tracking, reminders, confirm-worked and biweekly payouts",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

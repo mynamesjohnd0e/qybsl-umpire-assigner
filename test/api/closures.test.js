@@ -112,3 +112,10 @@ test('an umpire cannot rain out a game', async () => {
   const r = await app.call('alice', 'POST', `/api/admin/games/${id}/rainout`, { reason: 'rain' });
   assert.strictEqual(r.status, 403);
 });
+
+test('a rained-out game is no longer live: an umpire cannot sign up for it', async () => {
+  const id = await game('Quarry Hills - Field A', et(10), et(12));  // both slots open
+  await app.ok('john', 'POST', `/api/admin/games/${id}/rainout`, { reason: 'rain' });
+  // Field spot is open to any umpire, so only "not live" should block the claim.
+  await app.fails(/cancelled|rained|started/, 'alice', 'POST', '/api/umpire/claim', { gameId: id, slot: 'field' });
+});

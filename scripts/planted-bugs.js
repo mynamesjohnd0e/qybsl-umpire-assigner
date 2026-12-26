@@ -13,7 +13,12 @@ const ROOT = path.join(__dirname, '..');
 const file = p => path.join(ROOT, p);
 
 // Each bug: a single, surgical edit to a rule, and the tests that must catch it.
+// Umpire-only scope (Dec 2026 slim-down): bugs for removed features (scores,
+// standings, brackets, pitch counts, rosters, Snack Shack) left with those
+// features; the coach role became the division director and field closures
+// became per-game rainouts.
 const BUGS = [
+  // Sign-up rules.
   {
     name: 'weekly game limit off by one',
     file: 'lib/games.js',
@@ -35,13 +40,22 @@ const BUGS = [
     replace: 'if (false) {',
     tests: ['test/api/reconfirm.test.js', 'test/api/sync-csv.test.js']
   },
+  // Confirm-worked and payouts.
+  {
+    name: 'confirming is allowed before the game has started',
+    file: 'lib/confirm.js',
+    find: 'if (new Date(game.start) > clock.now())',
+    replace: 'if (false)',
+    tests: ['test/api/confirm.test.js']
+  },
   {
     name: 'payout includes no-shows',
     file: 'lib/payouts.js',
     find: "if (sl.worked === 'worked') {",
     replace: "if (sl.worked === 'worked' || sl.worked === 'noshow') {",
-    tests: ['test/api/payouts.test.js', 'test/api/e2e-season.test.js']
+    tests: ['test/api/payouts.test.js']
   },
+  // Messaging.
   {
     name: 'parent copy dropped from umpire messages',
     file: 'lib/notify.js',
@@ -49,21 +63,7 @@ const BUGS = [
     replace: 'false ? sendEmail(u.parentEmail,',
     tests: ['test/api/messaging.test.js']
   },
-  // Sprint 1 rules.
-  {
-    name: 'league age ignores the April 30 cutoff',
-    file: 'lib/roster.js',
-    find: 'if (b.m > 4 || (b.m === 4 && b.d > 30)) age -= 1;',
-    replace: 'if (false) age -= 1;',
-    tests: ['test/unit/roster.test.js', 'test/api/roster-players.test.js']
-  },
-  {
-    name: 'a missing player is deleted instead of flagged',
-    file: 'lib/roster.js',
-    find: "await store.set('players', p.id, { ...p, missing: true, missingSince: clock.now().toISOString() });",
-    replace: "await store.del('players', p.id);",
-    tests: ['test/api/roster-players.test.js']
-  },
+  // Division directors.
   {
     name: 'division director scope removed (can manage any division)',
     file: 'lib/auth.js',
@@ -71,164 +71,13 @@ const BUGS = [
     replace: 'true',
     tests: ['test/api/director.test.js']
   },
+  // Schedule import and teams.
   {
     name: 'unmatched team names never reported',
     file: 'lib/teams.js',
     find: 'if (!idx.has(key)) out.push(String(n).trim());',
     replace: 'if (false) out.push(String(n).trim());',
     tests: ['test/unit/teams.test.js', 'test/api/teams.test.js']
-  },
-  // Sprint 2 rules.
-  {
-    name: 'the away coach can enter the score',
-    file: 'lib/scores.js',
-    find: "if (!asDirector && coachSide(person, g) !== 'home') {",
-    replace: 'if (false) {',
-    tests: ['test/api/scores.test.js']
-  },
-  {
-    name: 'the home coach can confirm their own score',
-    file: 'lib/scores.js',
-    find: "if (coachSide(person, g) !== 'away') {",
-    replace: 'if (false) {',
-    tests: ['test/api/scores.test.js']
-  },
-  {
-    name: 'a forfeit is not 6-0',
-    file: 'lib/scores.js',
-    find: 'const FORFEIT_RUNS = 6;',
-    replace: 'const FORFEIT_RUNS = 5;',
-    tests: ['test/api/scores.test.js', 'test/unit/scores.test.js', 'test/api/e2e-season.test.js']
-  },
-  {
-    name: 'an out-of-town game auto-confirms instead of waiting for approval',
-    file: 'lib/scores.js',
-    find: "status: opp ? 'approval' : 'entered',",
-    replace: "status: 'entered',",
-    tests: ['test/api/scores-othertown.test.js']
-  },
-  // Sprint 3 rules.
-  {
-    name: 'a standings tie counts as a full win, not half',
-    file: 'lib/standings.js',
-    find: 'const winPct = r => (r.gp ? (r.w + 0.5 * r.t) / r.gp : 0);',
-    replace: 'const winPct = r => (r.gp ? (r.w + 1 * r.t) / r.gp : 0);',
-    tests: ['test/unit/standings.test.js']
-  },
-  {
-    name: 'runs allowed is miscounted',
-    file: 'lib/standings.js',
-    find: 'h.ra += ar; a.ra += hr;',
-    replace: 'h.ra += 0; a.ra += hr;',
-    tests: ['test/unit/standings.test.js', 'test/api/standings.test.js']
-  },
-  {
-    name: 'head-to-head is skipped as a tiebreaker',
-    file: 'lib/standings.js',
-    find: 'if (level === 1) return headToHeadPct(t, teams, ctx.games);',
-    replace: 'if (level === 1) return 0;',
-    tests: ['test/unit/standings.test.js']
-  },
-  {
-    name: 'the higher seed is not made home',
-    file: 'lib/brackets.js',
-    find: 'm.homeSeed = Math.min(sa, sb); m.awaySeed = Math.max(sa, sb); m.ready = true;',
-    replace: 'm.homeSeed = Math.max(sa, sb); m.awaySeed = Math.min(sa, sb); m.ready = true;',
-    tests: ['test/unit/brackets.test.js', 'test/api/brackets.test.js']
-  },
-  {
-    name: 'the "if needed" final is never triggered',
-    file: 'lib/brackets.js',
-    find: 'if (winnerSeed !== wbSeed) { b.matches.GF2.needed = true; b.finalId = \'GF2\'; }',
-    replace: 'if (false) { b.matches.GF2.needed = true; b.finalId = \'GF2\'; }',
-    tests: ['test/unit/brackets.test.js']
-  },
-  {
-    name: 'imported scores are not marked final',
-    file: 'lib/sync.js',
-    find: "status: 'final', source: 'import', enteredByRole: 'import', otherTown: false,",
-    replace: "status: 'entered', source: 'import', enteredByRole: 'import', otherTown: false,",
-    tests: ['test/api/standings.test.js']
-  },
-  // Sprint 4 rules.
-  {
-    name: 'rest-day bracket boundary off by one',
-    file: 'lib/pitching.js',
-    find: 'return brackets.filter(b => pitches > b).length;',
-    replace: 'return brackets.filter(b => pitches >= b).length;',
-    tests: ['test/unit/pitching.test.js']
-  },
-  {
-    name: 'finish-the-batter tolerance swallows real violations',
-    file: 'lib/pitching.js',
-    find: "if (over <= (limits.finishBatterTolerance ?? 0)) return { status: 'check-finished-batter', max, over };",
-    replace: "if (over <= 1000) return { status: 'check-finished-batter', max, over };",
-    tests: ['test/unit/pitching.test.js', 'test/api/pitching.test.js']
-  },
-  {
-    name: 'two games in a day do not combine',
-    file: 'lib/pitching.js',
-    find: 'return outings.reduce((n, o) => (o.date === dateKey ? n + (o.pitches || 0) : n), 0);',
-    replace: 'return outings.reduce((n, o) => (o.date === dateKey ? o.pitches || 0 : n), 0);',
-    tests: ['test/unit/pitching.test.js']
-  },
-  {
-    name: 'a rested pitcher is shown as available',
-    file: 'lib/pitching.js',
-    find: 'if (r > 0) {',
-    replace: 'if (false) {',
-    tests: ['test/unit/pitching.test.js', 'test/api/pitching.test.js']
-  },
-  // Sprint 5 rules.
-  {
-    name: 'the 12-year-old weekly cap never reads as over',
-    file: 'lib/pitching.js',
-    find: 'over: outs > capOuts,',
-    replace: 'over: false,',
-    tests: ['test/unit/pitching.test.js', 'test/api/eligibility.test.js', 'test/api/e2e-season.test.js']
-  },
-  {
-    name: 'a violation alert is sent on every edit, not once per problem',
-    file: 'lib/pitchlog.js',
-    find: 'if (active && !existing) {',
-    replace: 'if (active) {',
-    tests: ['test/api/eligibility.test.js']
-  },
-  {
-    name: 'a corrected violation never clears',
-    file: 'lib/pitchlog.js',
-    find: '} else if (!active && existing) {',
-    replace: '} else if (false) {',
-    tests: ['test/api/eligibility.test.js']
-  },
-  {
-    name: 'the opposing coach can change another team\'s logs',
-    file: 'lib/pitchlog.js',
-    find: '!teams.includes(norm(player.team))',
-    replace: 'false',
-    tests: ['test/api/eligibility.test.js', 'test/api/pitching.test.js']
-  },
-  // Sprint 6 rules.
-  {
-    name: 'a rainout window catches a game ending exactly as it starts',
-    file: 'lib/closures.js',
-    find: 'return gs < ct && cf < ge;',
-    replace: 'return gs < ct && cf <= ge;',
-    tests: ['test/api/closures.test.js']
-  },
-  {
-    name: 'a rained-out game is still treated as live',
-    file: 'lib/games.js',
-    find: "const isLive = g => g.status !== 'cancelled' && g.status !== 'rainout';",
-    replace: "const isLive = g => g.status !== 'cancelled';",
-    tests: ['test/api/closures.test.js']
-  },
-  {
-    name: 're-closing re-notifies already rained-out games',
-    file: 'lib/closures.js',
-    find: "g.status === 'scheduled' && overlapsClosure(g, closure, s)",
-    replace: 'overlapsClosure(g, closure, s)',
-    tests: ['test/api/closures.test.js']
   },
   {
     name: 'makeups are not paired to their original',
@@ -237,50 +86,28 @@ const BUGS = [
     replace: 'if (false) {',
     tests: ['test/api/makeups.test.js']
   },
-  // Sprint 7 rules.
+  // Rainouts (light, per game).
   {
-    name: 'a full Snack Shack shift still takes sign-ups',
-    file: 'lib/snackshack.js',
-    find: 'shift.filled >= shift.peopleNeeded',
-    replace: 'false',
-    tests: ['test/api/snackshack.test.js']
+    name: 'a rained-out game is still treated as live',
+    file: 'lib/games.js',
+    find: "const isLive = g => g.status !== 'cancelled' && g.status !== 'rainout';",
+    replace: "const isLive = g => g.status !== 'cancelled';",
+    tests: ['test/api/closures.test.js']
   },
   {
-    name: 'a Snack Shack cancel link is not checked',
-    file: 'lib/snackshack.js',
-    find: 'if (!signup || signup.token !== token)',
-    replace: 'if (!signup || false)',
-    tests: ['test/api/snackshack.test.js']
+    name: 're-raining an already rained-out game re-notifies',
+    file: 'lib/closures.js',
+    find: "if (g.status === 'rainout') throw new Error('That game is already rained out.');",
+    replace: "if (false) throw new Error('That game is already rained out.');",
+    tests: ['test/api/closures.test.js']
   },
-  {
-    name: 'a Snack Shack reminder is sent on every run',
-    file: 'lib/snackshack.js',
-    find: '!su.cancelled && !su.reminded && openIds.has(su.shiftId)',
-    replace: '!su.cancelled && true && openIds.has(su.shiftId)',
-    tests: ['test/api/snackshack.test.js']
-  },
-  {
-    name: 'a full closure does not cancel Snack Shack shifts',
-    file: 'lib/snackshack.js',
-    find: 'if (!closure.all) return 0;',
-    replace: 'if (true) return 0;',
-    tests: ['test/api/snackshack.test.js']
-  },
-  // Sprint 8: the season-replay acceptance suite catches a broad regression.
-  {
-    name: 'auto-confirmed scores are left pending (not final)',
-    file: 'lib/scores.js',
-    find: "c.status = 'final'; c.confirmedHow = 'auto';",
-    replace: "c.status = 'entered'; c.confirmedHow = 'auto';",
-    tests: ['test/api/scores.test.js', 'test/api/season.test.js']
-  },
-  // Sprint 9: go-live safety (preview truth, self-check, restore fidelity).
+  // Go-live safety (preview truth, self-check, restore fidelity).
   {
     name: 'an upload preview is not a dry run — it saves',
     file: 'lib/sync.js',
     find: 'if (opts.preview) return summary;',
     replace: 'if (false) return summary;',
-    tests: ['test/api/golive.test.js', 'test/api/e2e-season.test.js']
+    tests: ['test/api/golive.test.js']
   },
   {
     name: 'the self-check reads ok even with no admin configured',
