@@ -210,12 +210,6 @@ app.get('/api/admin/overview', DA, h(async req => {
 
 app.post('/api/admin/roster/umpires', A, h(async req => people.importUmpires(typeof req.body === 'string' ? req.body : req.body.csv)));
 app.post('/api/admin/roster/coaches', A, h(async req => people.importCoaches(typeof req.body === 'string' ? req.body : req.body.csv)));
-app.post('/api/admin/roster/players', A, h(async req => {
-  const roster = require('./lib/roster');
-  const b = typeof req.body === 'string' ? { csv: req.body } : (req.body || {});
-  return roster.importPlayers(b.csv, { season: b.season, seasonYear: b.seasonYear });
-}));
-app.get('/api/admin/players', A, h(async () => ({ players: (await store.list('players')).sort((a, b) => (a.team + a.name).localeCompare(b.team + b.name)) })));
 app.get('/api/admin/teams', A, h(async () => {
   const { DIVISIONS } = require('./lib/teams');
   const ppl = new Map((await store.list('people')).map(p => [p.email, p.name]));
