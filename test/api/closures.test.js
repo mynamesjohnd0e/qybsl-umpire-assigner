@@ -81,13 +81,6 @@ test('re-closing the same games sends nothing new', async () => {
   assert.strictEqual((await H.outbox()).length, n1, 'no new messages');
 });
 
-test('a rained-out game has no score or pitch prompt', async () => {
-  const id = await game('Quarry Hills - Field A', et(10), et(12));
-  await app.ok('john', 'POST', '/api/admin/closures', { all: true, date: '2027-05-01' });
-  await app.ok('red', 'POST', '/api/auth/signup', { role: 'coach', email: 'red@x.test', pin: '2222', name: 'Coach Red' });
-  await app.fails(/rained out/, 'red', 'POST', '/api/coach/score', { gameId: id, homeRuns: 5, awayRuns: 4 });
-});
-
 test('reopening restores the games and tells the same people', async () => {
   const id = await game('Quarry Hills - Field A', et(10), et(12));
   await app.ok('john', 'POST', `/api/admin/games/${id}/assign`, { slot: 'plate', umpireId: 'alice@x.test', force: true });

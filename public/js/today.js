@@ -1,7 +1,6 @@
 // Role-aware "Today" home.
 import { $, esc, SLOTS, LABEL, S, api, toast, fmtDay, fmtTime, fmtWhen, fmtStamp, keyLabel, weekLabel, matchup, first, money, groupBy, modal, confirmBox } from './core.js';
 import { go } from './nav.js';
-import { coachNeeds, manageNeeds } from './scores.js';
 import { getBoard } from './umpire.js';
 
 // ── Today: a role-aware home of what needs you now ────────────────────────────
@@ -42,40 +41,34 @@ async function todayUmpire(body) {
   bindGo(body);
 }
 async function todayCoach(body) {
-  const [d, sd] = await Promise.all([api('GET', '/api/coach/games'), api('GET', '/api/coach/scores')]);
+  const d = await api('GET', '/api/coach/games');
   if (d.pending) { body.innerHTML = `<div class="note info">We're linking your account to your team. An admin will confirm you shortly.</div>`; return; }
   const now = Date.now();
   const toConfirm = d.games.filter(g => new Date(g.start) <= now && SLOTS.some(k => g.slots[k].umpire && !g.slots[k].worked)).length;
-  const scoreTasks = (sd.games || []).filter(coachNeeds).length;
   const upcoming = d.games.filter(g => new Date(g.start) > now).length;
   body.innerHTML = tileGrid([
-    tile(scoreTasks, 'Scores to enter or confirm', 'scores', scoreTasks ? 'bad' : ''),
     tile(toConfirm, 'Umpires to confirm worked', 'coach', toConfirm ? 'bad' : ''),
     tile(upcoming, 'Upcoming games', 'coach')
   ]);
   bindGo(body);
-  soonNote(body, 'Open a game from Scores to see the matchup and enter results.');
 }
 async function todayDirector(body) {
   const d = await api('GET', '/api/admin/overview');
   const c = d.counts || {};
-  const scoreNeeds = (d.games || []).filter(manageNeeds).length;
   body.innerHTML = tileGrid([
-    tile(scoreNeeds, 'Scores needing you', 'scores', scoreNeeds ? 'bad' : ''),
     tile(c.open || 0, 'Games still needing umpires', 'cov'),
     tile(c.unconfirmed || 0, 'Past games, umpires unconfirmed', 'cov')
   ]);
   bindGo(body);
-  soonNote(body, 'Settle score disputes from Scores.');
+  soonNote(body, 'Confirm who worked from Coverage, and post urgent openings when a game needs an umpire.');
 }
 async function todayAdmin(body) {
   const d = await api('GET', '/api/admin/overview');
   const c = d.counts || {};
   const pending = (c.approvals || 0) + (c.coaches || 0);
-  const scoreNeeds = (d.games || []).filter(manageNeeds).length;
   body.innerHTML = tileGrid([
-    tile(scoreNeeds, 'Scores needing you', 'scores', scoreNeeds ? 'bad' : ''),
     tile(c.open || 0, 'Games needing umpires', 'cov'),
+    tile(c.unconfirmed || 0, 'Past games, umpires unconfirmed', 'cov'),
     tile(pending, 'People awaiting approval', 'people', pending ? 'bad' : '')
   ]);
   bindGo(body);

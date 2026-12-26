@@ -2,7 +2,6 @@
 import { $, esc, SLOTS, LABEL, S, api, toast, fmtDay, fmtTime, fmtWhen, fmtStamp, keyLabel, weekLabel, matchup, first, money, groupBy, modal, confirmBox } from './core.js';
 import { renderAuth } from './auth.js';
 import { viewToday } from './today.js';
-import { viewScores, viewGame, viewEnterSE } from './scores.js';
 import { viewOpen, viewMine, viewPay } from './umpire.js';
 import { viewCoach } from './coach.js';
 import { viewCoverage, viewPeople, viewRatings, viewPayouts, viewSync, viewMessages, viewSettings } from './admin.js';
@@ -47,9 +46,9 @@ function defaultRole(roles) {
 // behind "More". "Account" is always reachable from More.
 const ROLE_NAV = {
   umpire:   { bar: ['today', 'open', 'mine', 'pay'] },
-  coach:    { bar: ['today', 'coach', 'scores'] },
-  director: { bar: ['today', 'cov', 'scores'], more: ['entersse'] },
-  admin:    { bar: ['today', 'cov', 'scores'], more: ['closures', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
+  coach:    { bar: ['today', 'coach'] },
+  director: { bar: ['today', 'cov'] },
+  admin:    { bar: ['today', 'cov'], more: ['closures', 'people', 'teams', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
   account:  { bar: ['today'] }
 };
 function navFor(role) {
@@ -75,12 +74,9 @@ const DEST = {
   msgs:     { label: 'Messages', icon: 'mail',      view: viewMessages },
   settings: { label: 'Settings', icon: 'gear',      view: viewSettings },
   account:  { label: 'Account',  icon: 'user',      view: viewAccount },
-  scores:   { label: 'Scores',   icon: 'score',     view: viewScores },
-  entersse: { label: 'Enter in SE', icon: 'send',   view: viewEnterSE },
   closures: { label: 'Closures', icon: 'cloud',     view: viewClosures },
   teams:    { label: 'Teams',    icon: 'roster',    view: viewTeams },
-  backup:   { label: 'Backup',   icon: 'save',      view: viewBackup },
-  game:     { label: 'Game',     icon: 'calendar',  view: viewGame }
+  backup:   { label: 'Backup',   icon: 'save',      view: viewBackup }
 };
 
 const ICONS = {
