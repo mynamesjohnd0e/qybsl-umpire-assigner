@@ -2,7 +2,6 @@
 import { $, esc, SLOTS, LABEL, S, api, toast, fmtDay, fmtTime, fmtWhen, fmtStamp, keyLabel, weekLabel, matchup, first, money, groupBy, modal, confirmBox } from './core.js';
 import { go } from './nav.js';
 import { coachNeeds, manageNeeds } from './scores.js';
-import { tieClusters } from './standings.js';
 import { getBoard } from './umpire.js';
 
 // ── Today: a role-aware home of what needs you now ────────────────────────────
@@ -58,29 +57,24 @@ async function todayCoach(body) {
   soonNote(body, 'Open a game from Scores to see the matchup and enter results.');
 }
 async function todayDirector(body) {
-  const [d, sd] = await Promise.all([api('GET', '/api/admin/overview'), api('GET', '/api/standings')]);
+  const d = await api('GET', '/api/admin/overview');
   const c = d.counts || {};
   const scoreNeeds = (d.games || []).filter(manageNeeds).length;
-  const myDivs = (S.me.director && S.me.director.divisions) || [];
-  const ties = myDivs.reduce((n, dv) => n + tieClusters((sd.standings || {})[dv] || []).length, 0);
   body.innerHTML = tileGrid([
     tile(scoreNeeds, 'Scores needing you', 'scores', scoreNeeds ? 'bad' : ''),
-    ties ? tile(ties, 'Ties to break (coin toss)', 'standings', 'bad') : '',
     tile(c.open || 0, 'Games still needing umpires', 'cov'),
     tile(c.unconfirmed || 0, 'Past games, umpires unconfirmed', 'cov')
   ]);
   bindGo(body);
-  soonNote(body, 'Settle score disputes and record coin tosses from Scores and Standings.');
+  soonNote(body, 'Settle score disputes from Scores.');
 }
 async function todayAdmin(body) {
-  const [d, sd] = await Promise.all([api('GET', '/api/admin/overview'), api('GET', '/api/standings')]);
+  const d = await api('GET', '/api/admin/overview');
   const c = d.counts || {};
   const pending = (c.approvals || 0) + (c.coaches || 0);
   const scoreNeeds = (d.games || []).filter(manageNeeds).length;
-  const ties = Object.values(sd.standings || {}).reduce((n, rows) => n + tieClusters(rows).length, 0);
   body.innerHTML = tileGrid([
     tile(scoreNeeds, 'Scores needing you', 'scores', scoreNeeds ? 'bad' : ''),
-    ties ? tile(ties, 'Ties to break (coin toss)', 'standings', 'bad') : '',
     tile(c.open || 0, 'Games needing umpires', 'cov'),
     tile(pending, 'People awaiting approval', 'people', pending ? 'bad' : '')
   ]);

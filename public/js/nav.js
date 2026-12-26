@@ -3,7 +3,6 @@ import { $, esc, SLOTS, LABEL, S, api, toast, fmtDay, fmtTime, fmtWhen, fmtStamp
 import { renderAuth } from './auth.js';
 import { viewToday } from './today.js';
 import { viewScores, viewGame, viewEnterSE } from './scores.js';
-import { viewStandings, viewBrackets } from './standings.js';
 import { viewOpen, viewMine, viewPay } from './umpire.js';
 import { viewCoach } from './coach.js';
 import { viewCoverage, viewPeople, viewRatings, viewPayouts, viewSync, viewMessages, viewSettings } from './admin.js';
@@ -47,10 +46,10 @@ function defaultRole(roles) {
 // Which destinations each role shows: up to four in the bottom bar, the rest
 // behind "More". "Account" is always reachable from More.
 const ROLE_NAV = {
-  umpire:   { bar: ['today', 'open', 'mine', 'pay'], more: ['standings'] },
-  coach:    { bar: ['today', 'coach', 'scores', 'standings'] },
-  director: { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'entersse'] },
-  admin:    { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'closures', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
+  umpire:   { bar: ['today', 'open', 'mine', 'pay'] },
+  coach:    { bar: ['today', 'coach', 'scores'] },
+  director: { bar: ['today', 'cov', 'scores'], more: ['entersse'] },
+  admin:    { bar: ['today', 'cov', 'scores'], more: ['closures', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
   account:  { bar: ['today'] }
 };
 function navFor(role) {
@@ -77,8 +76,6 @@ const DEST = {
   settings: { label: 'Settings', icon: 'gear',      view: viewSettings },
   account:  { label: 'Account',  icon: 'user',      view: viewAccount },
   scores:   { label: 'Scores',   icon: 'score',     view: viewScores },
-  standings:{ label: 'Standings', icon: 'rank',     view: viewStandings },
-  brackets: { label: 'Playoffs', icon: 'trophy',    view: viewBrackets },
   entersse: { label: 'Enter in SE', icon: 'send',   view: viewEnterSE },
   closures: { label: 'Closures', icon: 'cloud',     view: viewClosures },
   teams:    { label: 'Teams',    icon: 'roster',    view: viewTeams },

@@ -54,8 +54,7 @@ const coachRoutes = [
 ];
 const userRoutes = [
   ['GET', '/api/umpire/board'],
-  ['PUT', '/api/me', {}],
-  ['GET', '/api/standings']
+  ['PUT', '/api/me', {}]
 ];
 
 test('admin routes: only the board admin gets in', async () => {
