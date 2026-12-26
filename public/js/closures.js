@@ -23,7 +23,7 @@ async function viewClosures(main) {
   CTX.defMin = st.defaultGameMinutes || 120;
   CTX.fields = [...new Set((ov.games || []).map(g => g.field).filter(Boolean))].sort();
   main.innerHTML = `<h2>Field closures &amp; rainouts</h2>
-    <p class="sub">Close a field, several, or all of Quarry Hills for a day or a time window. Every game in the window is rained out — no score, no pitch log, no umpire pay, out of the standings — and both coaches, the assigned umpires and their parents are told.</p>
+    <p class="sub">Close a field, several, or all of Quarry Hills for a day or a time window. Every game in the window is rained out — the assigned umpires come off it (no pay), and they and their parents are told. Families hear through SportsEngine.</p>
     <form id="cl-form" class="form" style="max-width:640px">
       <fieldset><legend>What to close</legend>
         <label class="check"><input type="radio" name="scope" value="all" checked> All of Quarry Hills</label>
@@ -102,7 +102,7 @@ async function submitClosure(form, main) {
   const games = affectedGames(scope);
   const chosen = [...form.querySelectorAll('input[name=field]:checked')].map(x => x.value);
   const what = scope.all ? 'all of Quarry Hills' : chosen.join(', ');
-  if (!(await confirmBox('Close and rain these games out?', `This rains out <b>${games.length}</b> game${games.length === 1 ? '' : 's'} on ${esc(what)}. Coaches, umpires and their parents will be told, and the games leave the standings. You can reopen later.`, 'Rain them out', true))) return;
+  if (!(await confirmBox('Close and rain these games out?', `This rains out <b>${games.length}</b> game${games.length === 1 ? '' : 's'} on ${esc(what)}. The assigned umpires come off them (no pay) and they and their parents will be told. You can reopen later.`, 'Rain them out', true))) return;
   const body = { all: scope.all, fields: scope.all ? [] : chosen, reason: form.reason.value.trim() || 'rainout', note: form.note.value.trim() };
   if (scope.whole) body.date = scope.date; else { body.from = scope.fromTs; body.to = scope.toTs; }
   try {
@@ -137,7 +137,7 @@ function closuresList(list) {
 function wireReopen(main) {
   document.querySelectorAll('[data-reopen]').forEach(b => {
     b.onclick = async () => {
-      if (!(await confirmBox('Reopen and put these games back on?', 'The rained-out games go back on the schedule, and the same coaches, umpires and parents are told.', 'Reopen'))) return;
+      if (!(await confirmBox('Reopen and put these games back on?', 'The rained-out games go back on the schedule, and the same umpires and their parents are told.', 'Reopen'))) return;
       try { const r = await api('POST', `/api/admin/closures/${b.dataset.reopen}/reopen`); toast(`${r.restored} game${r.restored === 1 ? '' : 's'} back on.`); viewClosures(main); }
       catch (e) { toast(e.message, true); }
     };

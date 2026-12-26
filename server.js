@@ -6,7 +6,7 @@ const clock = require('./lib/clock');
 const auth = require('./lib/auth');
 const people = require('./lib/people');
 const G = require('./lib/games');
-const coach = require('./lib/coach');
+const confirmWorked = require('./lib/confirm');
 const closures = require('./lib/closures');
 const backup = require('./lib/backup');
 const payouts = require('./lib/payouts');
@@ -123,28 +123,6 @@ app.post('/api/umpire/swap/:id/cancel', auth.requireUmpire, h(async req => { awa
 app.post('/api/umpire/swap/:id/accept', auth.requireUmpire, h(async req => { await G.acceptSwap(req.user.email, req.params.id); }));
 app.post('/api/umpire/reconfirm', auth.requireUmpire, h(async req => { await G.reconfirm(req.user.email, req.body.gameId, req.body.slot, !!req.body.yes); }));
 
-// ── Coaches ──────────────────────────────────────────────────────────────────
-app.get('/api/coach/games', auth.requireCoach, h(async req => {
-  const games = await coach.coachGames(req.user);
-  const dir = new Map((await store.list('people')).map(p => [p.email, p.name]));
-  const ratings = (await store.list('ratings')).filter(r => r.coachId === req.user.email && !r.noShow);
-  const now = clock.now();
-  return {
-    pending: !!req.user.coach?.pending, teams: req.user.coach?.teams || [],
-    games: games.filter(g => G.isLive(g)).sort((a, b) => b.start.localeCompare(a.start)).map(g => ({
-      id: g.id, division: g.division, home: g.home, away: g.away, summary: g.summary, field: g.field, start: g.start,
-      started: new Date(g.start) <= now,
-      slots: Object.fromEntries(G.SLOTS.map(k => [k, {
-        umpire: g.slots[k].umpireId ? dir.get(g.slots[k].umpireId) || g.slots[k].umpireId : null,
-        worked: g.slots[k].worked, paid: !!g.slots[k].paidPayoutId,
-        myRating: ratings.find(r => r.gameId === g.id && r.slot === k) || null
-      }]))
-    }))
-  };
-}));
-app.post('/api/coach/confirm', auth.requireCoach, h(async req => { await coach.confirmGame(req.user, req.body.gameId, req.body.results); }));
-app.post('/api/coach/rate', auth.requireCoach, h(async req => { await coach.rate(req.user, req.body.gameId, req.body.slot, req.body.score, req.body.comment); }));
-
 // ── Admins and division directors ────────────────────────────────────────────
 const A = auth.requireAdmin;
 const DA = auth.requireDirectorOrAdmin;
@@ -201,7 +179,6 @@ app.get('/api/admin/overview', DA, h(async req => {
     lastRun, jobs: jobState || {}, today: etDateKey(now), scope: isAdmin ? 'all' : (req.user.director?.divisions || []),
     counts: {
       approvals: isAdmin ? ppl.filter(p => p.registered && p.umpire && !p.umpire.approved).length : 0,
-      coaches: isAdmin ? ppl.filter(p => p.registered && p.coach?.pending).length : 0,
       unconfirmed,
       open: scoped.filter(g => g.track === 'student' && g.status !== 'cancelled' && !g.past && g.coverage !== 'Covered').length
     }
@@ -209,12 +186,10 @@ app.get('/api/admin/overview', DA, h(async req => {
 }));
 
 app.post('/api/admin/roster/umpires', A, h(async req => people.importUmpires(typeof req.body === 'string' ? req.body : req.body.csv)));
-app.post('/api/admin/roster/coaches', A, h(async req => people.importCoaches(typeof req.body === 'string' ? req.body : req.body.csv)));
+app.post('/api/admin/roster/teams', A, h(async req => require('./lib/teams').importTeams(typeof req.body === 'string' ? req.body : req.body.csv)));
 app.get('/api/admin/teams', A, h(async () => {
   const { DIVISIONS } = require('./lib/teams');
-  const ppl = new Map((await store.list('people')).map(p => [p.email, p.name]));
-  const teams = (await store.list('teams')).sort((a, b) => (a.division + a.name).localeCompare(b.division + b.name))
-    .map(t => ({ ...t, headCoach: t.headCoachEmail ? ppl.get(t.headCoachEmail) || t.headCoachEmail : null }));
+  const teams = (await store.list('teams')).sort((a, b) => (a.division + a.name).localeCompare(b.division + b.name));
   return { teams, divisions: DIVISIONS };
 }));
 
@@ -225,7 +200,6 @@ app.post('/api/admin/people', A, h(async req => {
   if (await store.get('people', email)) throw new Error('That email is already in the list.');
   const p = { email, name: String(b.name || '').trim(), mobile: String(b.mobile || '').trim(), registered: false, pinHash: null, createdAt: clock.now().toISOString(), umpire: null, coach: null };
   if (b.role === 'umpire') p.umpire = { onRoster: true, approved: true, active: true, plateQualified: !!b.plateQualified, parentName: b.parentName || '', parentEmail: auth.normEmail(b.parentEmail), parentMobile: b.parentMobile || '', venmo: b.venmo || '' };
-  if (b.role === 'coach') p.coach = { onRoster: true, pending: false, teams: b.team ? [{ team: b.team, division: b.division || '' }] : [] };
   if (b.role === 'director') p.director = { divisions: cleanDivisions(b.divisions || (b.division ? [b.division] : [])) };
   await store.set('people', email, p);
 }));
@@ -249,11 +223,6 @@ app.put('/api/admin/people/:email', A, h(async req => {
   if (b.umpire && p.umpire) {
     for (const k of ['approved', 'plateQualified', 'active']) if (k in b.umpire) p.umpire[k] = !!b.umpire[k];
     for (const k of ['parentName', 'parentEmail', 'parentMobile', 'venmo']) if (k in b.umpire) p.umpire[k] = String(b.umpire[k]).trim();
-  }
-  if (b.coach) {
-    p.coach = p.coach || { onRoster: true, teams: [] };
-    if (Array.isArray(b.coach.teams)) p.coach.teams = b.coach.teams.filter(t => t.team).map(t => ({ team: String(t.team).trim(), division: String(t.division || '').trim() }));
-    p.coach.pending = false;
   }
   // Grant, change or clear division-director status. An empty list removes it.
   if (b.director !== undefined) {
@@ -322,7 +291,12 @@ app.post('/api/admin/games/:id/urgent', DA, h(async req => {
   await G.urgentOpening(req.user.email, req.params.id, req.body.slot);
 }));
 app.post('/api/admin/games/:id/patched', A, h(async req => { await G.setPatched(req.user.email, req.params.id, req.body.status, req.body.note); }));
-app.post('/api/admin/games/:id/confirm', A, h(async req => { await coach.confirmGame(req.user, req.params.id, req.body.results); }));
+app.post('/api/admin/games/:id/confirm', DA, h(async req => {
+  const g = await store.get('games', req.params.id);
+  if (!g) throw new Error('Game not found.');
+  ensureManages(req.user, g);
+  await confirmWorked.confirmGame(req.user, req.params.id, req.body.results);
+}));
 app.post('/api/admin/swaps/:id/cancel', A, h(async req => { await G.cancelSwap(req.user.email, req.params.id, { admin: true }); }));
 
 app.post('/api/admin/sync', A, h(async req => runSync({ by: req.user.email })));
@@ -382,7 +356,7 @@ app.get('/api/admin/selfcheck', A, h(async () => backup.selfCheck()));
 app.post('/api/admin/test/reset', A, h(async req => {
   if (!TEST_MODE) throw new Error('Reset is only available on the test copy.');
   const out = {};
-  for (const c of ['games', 'swaps', 'ratings', 'payouts', 'syncLog', 'syncRuns', 'outbox', 'uploads']) out[c] = await store.clear(c);
+  for (const c of ['games', 'swaps', 'payouts', 'syncLog', 'syncRuns', 'outbox', 'uploads']) out[c] = await store.clear(c);
   if (!req.body?.keepPeople) {
     const s = await getSettings();
     for (const p of await store.list('people')) if (!s.adminEmails.includes(p.email)) await store.del('people', p.email);
@@ -398,18 +372,6 @@ app.get('/api/admin/synclog', A, h(async () => {
     runs: runs.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30),
     changes: log.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300)
   };
-}));
-
-app.get('/api/admin/ratings', A, h(async () => {
-  const dir = new Map((await store.list('people')).map(p => [p.email, p.name]));
-  const games = new Map((await store.list('games')).map(g => [g.id, g]));
-  const rows = await coach.ratingSummary();
-  for (const r of rows) for (const x of r.ratings) {
-    x.coachName = dir.get(x.coachId) || x.coachId;
-    const g = games.get(x.gameId);
-    x.game = g ? `${g.division} · ${g.away && g.home ? `${g.away} at ${g.home}` : g.summary} · ${etDateKey(g.start)}` : x.gameId;
-  }
-  return { rows };
 }));
 
 app.get('/api/admin/payouts/preview', A, h(async req => payouts.preview(req.query.end)));

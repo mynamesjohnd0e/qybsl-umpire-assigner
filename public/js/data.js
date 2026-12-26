@@ -12,7 +12,7 @@ async function viewTeams(main) {
     ${(t.teams && t.teams.length) ? divs.map(d => `<h3>${esc(d)}</h3>${teamsByDiv[d].map(teamCard).join('')}`).join('') : '<div class="empty">No teams yet. Upload a schedule under Schedule sync.</div>'}`;
 }
 function teamCard(tm) {
-  return `<div class="scrow static"><span class="scrow-main"><b>${esc(tm.name)}</b>${tm.headCoach ? `<span class="small muted block">Coach: ${esc(tm.headCoach)}</span>` : ''}</span></div>`;
+  return `<div class="scrow static"><span class="scrow-main"><b>${esc(tm.name)}</b> <span class="small muted">${esc(tm.division || '')}</span></span></div>`;
 }
 
 // ── Backup, health check and restore ──────────────────────────────────────────

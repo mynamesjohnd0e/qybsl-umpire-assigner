@@ -1,6 +1,6 @@
-// Teams as records, built from the coach list and matched to the schedule's
-// team names. The real 2026 Farm schedule is the oracle: all 14 of its teams
-// must map to exactly one team, and a misspelled name must be reported.
+// Teams as records, built from the teams-and-divisions list and matched to the
+// schedule's team names. The real 2026 Farm schedule is the oracle: all 14 of
+// its teams must map to exactly one team, and a misspelled name must be reported.
 const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -20,22 +20,21 @@ beforeEach(async () => {
   await app.ok('john', 'POST', '/api/auth/signup', { role: 'admin', email: 'john@qybsl.test', pin: '1234', name: 'John' });
 });
 
-test('the coach list creates a team record per team, with division and head coach', async () => {
-  await app.ok('john', 'POST', '/api/admin/roster/coaches',
-    'name,email,team,division\nCoach Red,red@x.test,Red Sox,Farm 8\nCoach Yank,yank@x.test,Yankees,Farm 8\n');
+test('the teams list creates a team record per team, with its division', async () => {
+  await app.ok('john', 'POST', '/api/admin/roster/teams',
+    'team,division\nRed Sox,Farm 8\nYankees,Farm 8\n');
   const { teams, divisions } = await app.ok('john', 'GET', '/api/admin/teams');
   assert.strictEqual(teams.length, 2);
   const red = teams.find(t => t.name === 'Red Sox');
   assert.strictEqual(red.division, 'Farm 8');
-  assert.strictEqual(red.headCoach, 'Coach Red');
   assert(divisions.includes('Farm 8') && divisions.includes('Majors'), 'the five divisions are known');
 });
 
 test('all 14 teams in the real 2026 schedule map to exactly one team', async () => {
-  // Seed the 14 teams via the coach list (names spelled as the export has them).
-  const coachCsv = 'name,email,team,division\n' +
-    fixtureTeams.map((t, i) => `Coach ${i},coach${i}@x.test,"${t.replace(/"/g, '')}",Farm 8`).join('\n');
-  await app.ok('john', 'POST', '/api/admin/roster/coaches', coachCsv);
+  // Seed the 14 teams via the teams list (names spelled as the export has them).
+  const teamsCsv = 'team,division\n' +
+    fixtureTeams.map(t => `"${t.replace(/"/g, '')}",Farm 8`).join('\n');
+  await app.ok('john', 'POST', '/api/admin/roster/teams', teamsCsv);
   assert.strictEqual((await app.ok('john', 'GET', '/api/admin/teams')).teams.length, 14, 'exactly 14 team records');
 
   // Upload the real schedule; every team name should match a record.
@@ -43,14 +42,14 @@ test('all 14 teams in the real 2026 schedule map to exactly one team', async () 
   assert.deepStrictEqual(r.unmatchedTeams, [], 'no unmatched teams: ' + JSON.stringify(r.unmatchedTeams));
 });
 
-test('the coach list covers all five divisions', async () => {
-  const csv = 'name,email,team,division\n' +
-    'C1,c1@x.test,Farm8 Team,Farm 8\n' +
-    'C2,c2@x.test,Farm9 Team,Farm 9\n' +
-    'C3,c3@x.test,Minors Team,Minors\n' +
-    'C4,c4@x.test,Majors Team,Majors\n' +
-    'C5,c5@x.test,BabeRuth Team,Babe Ruth\n';
-  await app.ok('john', 'POST', '/api/admin/roster/coaches', csv);
+test('the teams list covers all five divisions', async () => {
+  const csv = 'team,division\n' +
+    'Farm8 Team,Farm 8\n' +
+    'Farm9 Team,Farm 9\n' +
+    'Minors Team,Minors\n' +
+    'Majors Team,Majors\n' +
+    'BabeRuth Team,Babe Ruth\n';
+  await app.ok('john', 'POST', '/api/admin/roster/teams', csv);
   const { teams } = await app.ok('john', 'GET', '/api/admin/teams');
   const byDiv = Object.fromEntries(teams.map(t => [t.division, t.name]));
   for (const d of ['Farm 8', 'Farm 9', 'Minors', 'Majors', 'Babe Ruth']) {
@@ -59,8 +58,8 @@ test('the coach list covers all five divisions', async () => {
 });
 
 test('a misspelled team on the schedule is reported, never silently dropped', async () => {
-  await app.ok('john', 'POST', '/api/admin/roster/coaches',
-    'name,email,team,division\nCoach Red,red@x.test,Red Sox,Farm 8\nCoach Yank,yank@x.test,Yankees,Farm 8\n');
+  await app.ok('john', 'POST', '/api/admin/roster/teams',
+    'team,division\nRed Sox,Farm 8\nYankees,Farm 8\n');
   const csv = [
     H.SE_HEAD,
     H.seRow(H.fut(3), '5:30 PM', 'FARM 8 > Red Sox', 'FARM 8 > Yankees', 'Quarry Hills - Field A > Quarry Hills - Field A'),

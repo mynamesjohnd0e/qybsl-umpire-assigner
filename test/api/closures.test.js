@@ -21,7 +21,7 @@ beforeEach(async () => {
   await app.ok('john', 'POST', '/api/auth/signup', { role: 'admin', email: 'john@qybsl.test', pin: '4321', name: 'John' });
   await app.ok('john', 'PUT', '/api/admin/settings', { commsDirectorEmail: 'comms@x.test', directorEmail: 'dir@x.test' });
   await app.ok('john', 'POST', '/api/admin/roster/umpires', 'Name,Email\nAlice,alice@x.test\nBob,bob@x.test\n');
-  await app.ok('john', 'POST', '/api/admin/roster/coaches', 'name,email,team,division\nCoach Red,red@x.test,Red Sox,Farm 8\nCoach Yank,yank@x.test,Yankees,Farm 8\n');
+  await app.ok('john', 'POST', '/api/admin/roster/teams', 'team,division\nRed Sox,Farm 8\nYankees,Farm 8\n');
   await app.ok('alice', 'POST', '/api/auth/signup', umpBody('alice@x.test', 'Alice', 'pa@x.test'));
   await app.ok('bob', 'POST', '/api/auth/signup', umpBody('bob@x.test', 'Bob', 'pb@x.test'));
 });
@@ -52,7 +52,7 @@ test('closing all of Quarry Hills for a day takes every field', async () => {
   assert.strictEqual(await statusOf(b), 'rainout');
 });
 
-test('a rainout reaches both coaches, the umpires and their parents, and one comms note — nobody else', async () => {
+test('a rainout reaches the umpires and their parents, and one comms note — nobody else (no coaches)', async () => {
   const id = await game('Quarry Hills - Field A', et(10), et(12));
   await app.ok('john', 'POST', `/api/admin/games/${id}/assign`, { slot: 'plate', umpireId: 'alice@x.test', force: true });
   await app.ok('john', 'POST', `/api/admin/games/${id}/assign`, { slot: 'field', umpireId: 'bob@x.test', force: true });
@@ -61,12 +61,12 @@ test('a rainout reaches both coaches, the umpires and their parents, and one com
   const out = await H.outbox();
   // Check email recipients (the umpires' and parents' own SMS numbers are theirs too).
   const to = new Set(out.filter(m => m.channel === 'email').map(m => m.to));
-  for (const who of ['red@x.test', 'yank@x.test', 'alice@x.test', 'bob@x.test', 'pa@x.test', 'pb@x.test', 'comms@x.test']) {
+  for (const who of ['alice@x.test', 'bob@x.test', 'pa@x.test', 'pb@x.test', 'comms@x.test']) {
     assert(to.has(who), `expected a message to ${who}`);
   }
-  // No one outside that set (no stray family/director address — not even the
-  // Director of Umpires, who is not messaged about rainouts).
-  const allowed = new Set(['red@x.test', 'yank@x.test', 'alice@x.test', 'bob@x.test', 'pa@x.test', 'pb@x.test', 'comms@x.test']);
+  // Coaches are gone: families hear through SportsEngine, so no coach or other
+  // address is messaged — not even the Director of Umpires.
+  const allowed = new Set(['alice@x.test', 'bob@x.test', 'pa@x.test', 'pb@x.test', 'comms@x.test']);
   for (const addr of to) assert(allowed.has(addr), `unexpected recipient ${addr}`);
   // Exactly one comms note listing the game.
   assert.strictEqual(out.filter(m => m.kind === 'comms-rainout').length, 1);
@@ -90,8 +90,8 @@ test('reopening restores the games and tells the same people', async () => {
   assert.strictEqual(back.restored, 1);
   assert.strictEqual(await statusOf(id), 'scheduled', 'the game is back on');
   const out = await H.outbox();
-  assert(out.some(m => m.kind === 'reopened' && m.to === 'red@x.test'), 'the coach is told it is back on');
   assert(out.some(m => m.kind === 'reopened' && m.to === 'alice@x.test'), 'the umpire is told it is back on');
+  assert(!out.some(m => m.kind === 'reopened' && m.to === 'red@x.test'), 'no coach is messaged');
   assert.strictEqual(out.filter(m => m.kind === 'comms-reopen').length, 1, 'one comms note');
 });
 

@@ -15,10 +15,10 @@ function renderAuth() {
     ${S.signup ? `
       <form class="form" id="auth-form" style="max-width:none">
         <div class="seg" role="tablist">
-          ${[['umpire', 'Umpire'], ['coach', 'Coach'], ['admin', 'Board admin']].map(([k, l]) => `<button type="button" data-role="${k}" class="${r === k ? 'on' : ''}">${l}</button>`).join('')}
+          ${[['umpire', 'Umpire'], ['director', 'Division director'], ['admin', 'Board admin']].map(([k, l]) => `<button type="button" data-role="${k}" class="${r === k ? 'on' : ''}">${l}</button>`).join('')}
         </div>
         <p class="small muted">${r === 'umpire' ? 'Student umpires: if the league already has you on the umpire list, you can sign up for games right away. Otherwise an admin will approve you.' :
-          r === 'coach' ? 'Head coaches: use the email the league has for you and we\'ll link you to your team automatically.' :
+          r === 'director' ? 'Division directors: use the email an admin set you up with, for the division(s) you run.' :
           'Only the board members on the admin list can sign up here.'}</p>
         <div class="grid2">
           <label>Your name<input name="name" required autocomplete="name"></label>

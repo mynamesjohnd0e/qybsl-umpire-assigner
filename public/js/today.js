@@ -8,14 +8,14 @@ async function viewToday(main) {
   const role = S.activeRole;
   main.innerHTML = `<h2>Hi ${esc(first(S.me.name) || 'there')} 👋</h2><p class="sub">${esc(todaySub(role))}</p><div id="tbody"><p class="muted">Loading…</p></div>`;
   const body = $('#tbody');
-  const todays = { umpire: todayUmpire, coach: todayCoach, director: todayDirector, admin: todayAdmin };
+  const todays = { umpire: todayUmpire, director: todayDirector, admin: todayAdmin };
   try {
     if (todays[role]) await todays[role](body);
     else body.innerHTML = `<div class="empty">You're all set. Use the buttons at the bottom to get around.</div>`;
   } catch (e) { body.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
 }
 function todaySub(role) {
-  return ({ umpire: 'Your games, open spots and pay at a glance.', coach: 'What needs you for your team right now.',
+  return ({ umpire: 'Your games, open spots and pay at a glance.',
     director: 'What needs a decision in your division.', admin: 'The league at a glance.' }[role]) || 'Welcome.';
 }
 function tileGrid(list) { return `<div class="stats">${list.filter(Boolean).join('')}</div>`; }
@@ -40,18 +40,6 @@ async function todayUmpire(body) {
   ]);
   bindGo(body);
 }
-async function todayCoach(body) {
-  const d = await api('GET', '/api/coach/games');
-  if (d.pending) { body.innerHTML = `<div class="note info">We're linking your account to your team. An admin will confirm you shortly.</div>`; return; }
-  const now = Date.now();
-  const toConfirm = d.games.filter(g => new Date(g.start) <= now && SLOTS.some(k => g.slots[k].umpire && !g.slots[k].worked)).length;
-  const upcoming = d.games.filter(g => new Date(g.start) > now).length;
-  body.innerHTML = tileGrid([
-    tile(toConfirm, 'Umpires to confirm worked', 'coach', toConfirm ? 'bad' : ''),
-    tile(upcoming, 'Upcoming games', 'coach')
-  ]);
-  bindGo(body);
-}
 async function todayDirector(body) {
   const d = await api('GET', '/api/admin/overview');
   const c = d.counts || {};
@@ -65,7 +53,7 @@ async function todayDirector(body) {
 async function todayAdmin(body) {
   const d = await api('GET', '/api/admin/overview');
   const c = d.counts || {};
-  const pending = (c.approvals || 0) + (c.coaches || 0);
+  const pending = c.approvals || 0;
   body.innerHTML = tileGrid([
     tile(c.open || 0, 'Games needing umpires', 'cov'),
     tile(c.unconfirmed || 0, 'Past games, umpires unconfirmed', 'cov'),

@@ -1,4 +1,4 @@
-// Admin screens: coverage, people, ratings, payouts, schedule sync, messages, settings.
+// Admin screens: coverage, people, payouts, schedule sync, messages, settings.
 import { TZ, $, esc, SLOTS, LABEL, S, api, toast, fmtDay, fmtTime, fmtWhen, fmtStamp, keyLabel, weekLabel, matchup, first, money, groupBy, modal, confirmBox } from './core.js';
 import { boot, go, loadTab, setBadge, renderBottomNav, renderShell, act, closeSheet } from './nav.js';
 
@@ -8,7 +8,7 @@ const covBadge = c => ({ Covered: 'b-green', Confirmed: 'b-green', Open: 'b-red'
 async function viewCoverage(main) {
   const d = S.cache.ov = await api('GET', '/api/admin/overview');
   const f = S.filters.cov;
-  setBadge('people', d.counts.approvals + d.counts.coaches);
+  setBadge('people', d.counts.approvals);
   setBadge('cov', d.counts.open);
   const weeks = [...new Set(d.games.filter(g => !g.past).map(g => g.week))].sort();
   const divisions = [...new Set(d.games.map(g => g.division))].sort();
@@ -33,7 +33,7 @@ async function viewCoverage(main) {
     <div class="stats">
       <div class="stat click" data-quick="Open"><div class="n ${d.counts.open ? 'bad' : ''}">${d.counts.open}</div><div class="l">Farm games still needing umpires</div></div>
       <div class="stat click" data-quick="Needs reconfirm"><div class="n">${reconfirm}</div><div class="l">Waiting on reconfirm</div></div>
-      <div class="stat click" data-quick="unconfirmed"><div class="n">${d.counts.unconfirmed}</div><div class="l">Played, not confirmed by coach</div></div>
+      <div class="stat click" data-quick="unconfirmed"><div class="n">${d.counts.unconfirmed}</div><div class="l">Played, not yet confirmed</div></div>
       <div class="stat click" data-quick="patched"><div class="n">${patchedOpen}</div><div class="l">Patched games not confirmed</div></div>
     </div>
     ${d.swaps.length ? `<div class="note warn"><b>Open swaps:</b> ${d.swaps.map(s => { const g = d.games.find(x => x.id === s.gameId); return g ? `${esc(s.fromName || s.fromId)} (${LABEL[s.slot]}, ${fmtWhen(g.start)}) <button class="link" data-act="admin-cancel-swap" data-swap="${s.id}">withdraw</button>` : ''; }).filter(Boolean).join(' · ')}</div>` : ''}
@@ -41,7 +41,7 @@ async function viewCoverage(main) {
       <select id="c-week"><option value="upcoming">All upcoming</option><option value="past">Past games</option><option value="all">Everything</option>${weeks.map(w => `<option value="${w}">${weekLabel(w)}</option>`).join('')}</select>
       <select id="c-div"><option value="">All divisions</option>${divisions.map(x => `<option>${esc(x)}</option>`).join('')}</select>
       <select id="c-track"><option value="">Farm + patched</option><option value="student">Farm (student umps)</option><option value="patched">Patched umps</option></select>
-      <select id="c-status"><option value="">Any status</option>${['Open', 'Covered', 'Needs reconfirm', 'Not requested', 'Requested', 'Confirmed', 'Cancelled'].map(s => `<option>${s}</option>`).join('')}<option value="unconfirmed">Not confirmed by coach</option></select>
+      <select id="c-status"><option value="">Any status</option>${['Open', 'Covered', 'Needs reconfirm', 'Not requested', 'Requested', 'Confirmed', 'Cancelled'].map(s => `<option>${s}</option>`).join('')}<option value="unconfirmed">Not yet confirmed</option></select>
       <input id="c-q" placeholder="Search team, field, umpire" value="${esc(f.q)}">
     </div>
     ${games.length ? Object.entries(groupBy(games, g => g.week)).map(([wk, list]) => `<section class="week"><div class="week-h"><b>${weekLabel(wk)}</b><span class="small muted">${list.length} game${list.length > 1 ? 's' : ''}</span></div>${list.map(adminRow).join('')}</section>`).join('')
@@ -189,16 +189,14 @@ function easternToIso(local) {
 async function viewPeople(main) {
   const d = S.cache.ov = await api('GET', '/api/admin/overview');
   const ppl = d.people.slice().sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-  const umps = ppl.filter(p => p.umpire), coaches = ppl.filter(p => p.coach);
+  const umps = ppl.filter(p => p.umpire);
   const waitingUmps = umps.filter(p => p.registered && !p.umpire.approved);
-  const waitingCoaches = coaches.filter(p => p.registered && p.coach.pending);
-  setBadge('people', waitingUmps.length + waitingCoaches.length);
+  setBadge('people', waitingUmps.length);
   const yn = (ok, label = ok ? 'Yes' : 'No') => `<span class="badge ${ok ? 'b-green' : 'b-gray'}">${label}</span>`;
   main.innerHTML = `
-    <div class="spread"><div><h2>People</h2><p class="sub">Umpires on your list are approved the moment they sign up. Coaches on your list are linked to their team automatically.</p></div>
+    <div class="spread"><div><h2>People</h2><p class="sub">Umpires on your list are approved the moment they sign up.</p></div>
       <div class="row"><button class="btn ghost sm" data-act="add-person">Add one person</button><button class="btn sm" data-act="upload">Upload lists (CSV)</button></div></div>
     ${waitingUmps.length ? `<div class="note warn"><b>Umpires waiting for approval</b> (not on your list):<div class="mt" style="display:grid;gap:6px">${waitingUmps.map(p => `<div class="spread"><span>${esc(p.name)} · ${esc(p.email)} · parent ${esc(p.umpire.parentName)}</span><span class="row"><button class="btn sm green" data-act="approve" data-email="${esc(p.email)}">Approve</button><button class="btn sm ghost" data-act="remove" data-email="${esc(p.email)}">Remove</button></span></div>`).join('')}</div></div>` : ''}
-    ${waitingCoaches.length ? `<div class="note warn"><b>Coaches who need a team</b> (email wasn't on the coach list):<div class="mt" style="display:grid;gap:6px">${waitingCoaches.map(p => `<div class="spread"><span>${esc(p.name)} · ${esc(p.email)}</span><button class="btn sm" data-act="teams" data-email="${esc(p.email)}">Link team</button></div>`).join('')}</div></div>` : ''}
     <h3>Umpires (${umps.length})</h3>
     ${umps.length ? `<div class="tbl-wrap"><table><tr><th>Name</th><th>Contact</th><th>Parent</th><th>Venmo</th><th>Signed up</th><th>Approved</th><th>Plate</th><th>Active</th><th></th></tr>
       ${umps.map(p => `<tr><td><b>${esc(p.name || '—')}</b>${p.isAdmin ? ' <span class="badge b-navy">admin</span>' : ''}</td>
@@ -211,14 +209,7 @@ async function viewPeople(main) {
         <td><button class="link" data-act="toggle" data-email="${esc(p.email)}" data-k="active">${yn(p.umpire.active !== false)}</button></td>
         <td class="small" style="white-space:nowrap">${p.registered ? `<button class="link" data-act="reset" data-email="${esc(p.email)}">reset PIN</button> · ` : ''}<button class="link" data-act="remove" data-email="${esc(p.email)}">remove</button></td></tr>`).join('')}
     </table></div>` : '<div class="empty">No umpires yet. Upload your umpire list to get started.</div>'}
-    <p class="small muted mt">Tap Yes/No to flip it. New umpires can only take field spots until you mark them plate-qualified.</p>
-    <h3>Coaches (${coaches.length})</h3>
-    ${coaches.length ? `<div class="tbl-wrap"><table><tr><th>Name</th><th>Contact</th><th>Team(s)</th><th>Signed up</th><th></th></tr>
-      ${coaches.map(p => `<tr><td><b>${esc(p.name || '—')}</b>${p.isAdmin ? ' <span class="badge b-navy">admin</span>' : ''}</td><td class="small">${esc(p.email)}<br>${esc(p.mobile || '')}</td>
-        <td>${(p.coach.teams || []).map(t => `${esc(t.team)} <span class="small muted">${esc(t.division)}</span>`).join('<br>') || '<span class="badge b-yellow">none</span>'}</td>
-        <td>${yn(p.registered)}</td>
-        <td class="small" style="white-space:nowrap"><button class="link" data-act="teams" data-email="${esc(p.email)}">edit teams</button>${p.registered ? ` · <button class="link" data-act="reset" data-email="${esc(p.email)}">reset PIN</button>` : ''} · <button class="link" data-act="remove" data-email="${esc(p.email)}">remove</button></td></tr>`).join('')}
-    </table></div>` : '<div class="empty">No coaches yet. Upload your head coach list.</div>'}`;
+    <p class="small muted mt">Tap Yes/No to flip it. New umpires can only take field spots until you mark them plate-qualified.</p>`;
   main.onclick = async e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -233,20 +224,19 @@ async function viewPeople(main) {
       return act(() => api('PUT', `/api/admin/people/${encodeURIComponent(p.email)}`, { umpire: { [k]: !cur } }), 'Saved.');
     }
     if (a === 'reset') {
-      if (await confirmBox('Reset PIN?', `${esc(p.name)} will sign up again with the same email to choose a new PIN. Their games, ratings and pay history stay.`, 'Reset PIN'))
+      if (await confirmBox('Reset PIN?', `${esc(p.name)} will sign up again with the same email to choose a new PIN. Their games and pay history stay.`, 'Reset PIN'))
         act(() => api('POST', `/api/admin/people/${encodeURIComponent(p.email)}/reset-pin`), r => r.message);
     }
     if (a === 'remove') {
-      if (await confirmBox('Remove this person?', `Remove ${esc(p.name || p.email)} from the app? Past games and ratings keep their record.`, 'Remove', true))
+      if (await confirmBox('Remove this person?', `Remove ${esc(p.name || p.email)} from the app? Past games keep their record.`, 'Remove', true))
         act(() => api('DELETE', `/api/admin/people/${encodeURIComponent(p.email)}`), 'Removed.');
     }
-    if (a === 'teams') return teamsModal(p);
   };
 }
 
 function uploadModal() {
   const form = modal('Upload lists', `<p class="small muted">Export from SportsEngine or a spreadsheet and save as CSV. The first row must be the column names. Uploading again updates people already in the app and never touches anyone's PIN.</p>
-    <label class="mt">Which list?<select name="kind"><option value="umpires">Umpires</option><option value="coaches">Head coaches</option></select></label>
+    <label class="mt">Which list?<select name="kind"><option value="umpires">Umpires</option><option value="teams">Teams &amp; divisions</option></select></label>
     <p class="small mt" id="cols"></p>
     <label class="mt">CSV file<input type="file" name="file" accept=".csv,text/csv"></label>
     <label class="mt">…or paste it<textarea name="csv" placeholder="name,email,..."></textarea></label>`, async (v, f) => {
@@ -259,19 +249,19 @@ function uploadModal() {
     if (r.skipped.length) setTimeout(() => modal('Some rows were skipped', `<div class="mono">${r.skipped.map(esc).join('\n')}</div>`), 50);
     loadTab();
   }, { submitLabel: 'Upload' });
-  const cols = { umpires: 'Columns: <b>name, email, mobile, parent_name, parent_email, parent_mobile, venmo, plate_qualified</b> (yes/no). Only name and email are required; umpires fill in the rest when they sign up.', coaches: 'Columns: <b>name, email, mobile, team, division</b>. One row per team. Team names should match how they appear in SportsEngine.' };
+  const cols = { umpires: 'Columns: <b>name, email, mobile, parent_name, parent_email, parent_mobile, venmo, plate_qualified</b> (yes/no). Only name and email are required; umpires fill in the rest when they sign up.', teams: 'Columns: <b>team, division</b>. One row per team. Team names should match how they appear in SportsEngine — this is how games are sorted into the right division.' };
   const kind = form.querySelector('[name=kind]');
   const show = () => { form.querySelector('#cols').innerHTML = cols[kind.value]; };
   kind.onchange = show; show();
 }
 
 function addPersonModal() {
-  const form = modal('Add one person', `<div class="seg" id="ap-role"><button type="button" data-v="umpire" class="on">Umpire</button><button type="button" data-v="coach">Coach</button></div>
+  const form = modal('Add one person', `<div class="seg" id="ap-role"><button type="button" data-v="umpire" class="on">Umpire</button><button type="button" data-v="director">Division director</button></div>
     <input type="hidden" name="role" value="umpire">
     <div class="grid2 mt"><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label>
     <label>Mobile<input name="mobile"></label><span></span></div>
     <div id="ap-ump" class="mt"><label class="check"><input type="checkbox" name="plateQualified"> Plate-qualified</label></div>
-    <div id="ap-coach" class="grid2 mt" hidden><label>Team<input name="team"></label><label>Division<input name="division" placeholder="Farm 8"></label></div>
+    <div id="ap-dir" class="mt" hidden><label>Division<input name="division" placeholder="Farm 8"></label></div>
     <p class="small muted mt">They'll still sign up themselves with this email to set a PIN.</p>`, v =>
     act(() => api('POST', '/api/admin/people', { ...v, plateQualified: !!v.plateQualified }), 'Added.'), { submitLabel: 'Add' });
   form.querySelector('#ap-role').onclick = e => {
@@ -279,35 +269,7 @@ function addPersonModal() {
     form.querySelectorAll('#ap-role button').forEach(x => x.classList.toggle('on', x === b));
     form.querySelector('[name=role]').value = b.dataset.v;
     form.querySelector('#ap-ump').hidden = b.dataset.v !== 'umpire';
-    form.querySelector('#ap-coach').hidden = b.dataset.v !== 'coach';
-  };
-}
-
-function teamsModal(p) {
-  const teams = (p.coach?.teams || []).concat([{ team: '', division: '' }]);
-  const row = (t, i) => `<div class="grid2"><label>Team<input name="team${i}" value="${esc(t.team)}"></label><label>Division<input name="div${i}" value="${esc(t.division)}"></label></div>`;
-  modal(`Teams for ${p.name || p.email}`, `<p class="small muted">Use the team name as it appears in SportsEngine. Leave a row blank to remove it.</p><div style="display:grid;gap:8px" class="mt">${teams.map(row).join('')}</div>`, v => {
-    const out = teams.map((_, i) => ({ team: v['team' + i]?.trim(), division: v['div' + i]?.trim() })).filter(t => t.team);
-    return act(() => api('PUT', `/api/admin/people/${encodeURIComponent(p.email)}`, { coach: { teams: out } }), 'Teams saved.');
-  });
-}
-
-// ── Admin: ratings ───────────────────────────────────────────────────────────
-async function viewRatings(main) {
-  const d = await api('GET', '/api/admin/ratings');
-  const rows = d.rows.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  const avg = (v, n) => v == null ? '<span class="muted">—</span>' : `<b>${v.toFixed(1)}</b> <span class="small muted">(${n})</span>`;
-  main.innerHTML = `<h2>Ratings</h2>
-    <p class="sub">Admins only. Umpires and coaches never see these. Both coaches can rate the same game, so a score that only one team gives stands out. No-shows are logged here automatically; nothing happens to an umpire's account on its own.</p>
-    ${rows.length ? `<div class="tbl-wrap"><table><tr><th>Umpire</th><th class="num">This season</th><th class="num">All time</th><th class="num">No-shows (season / all)</th><th class="num">Games worked (season / all)</th><th></th></tr>
-      ${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${avg(r.seasonAvg, r.seasonCount)}</td><td class="num">${avg(r.allTimeAvg, r.allTimeCount)}</td>
-        <td class="num">${r.noShowsSeason ? `<span class="badge b-red">${r.noShowsSeason}</span>` : 0} / ${r.noShows}</td><td class="num">${r.gamesWorkedSeason} / ${r.gamesWorked}</td>
-        <td>${r.ratings.length ? `<button class="link" data-r="${esc(r.email)}">details</button>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">No umpires yet.</div>'}`;
-  main.onclick = e => {
-    const b = e.target.closest('[data-r]'); if (!b) return;
-    const r = rows.find(x => x.email === b.dataset.r);
-    modal(`${r.name}: all feedback`, `<div class="tbl-wrap"><table><tr><th>Game</th><th>From</th><th class="num">Score</th></tr>${r.ratings.map(x => `<tr><td class="small">${esc(x.game)}<div class="muted">${LABEL[x.slot]} · ${esc(x.season)}</div></td><td class="small">${esc(x.coachName)}${x.coachTeam ? `<div class="muted">${esc(x.coachTeam)}</div>` : ''}</td>
-      <td class="num">${x.noShow ? '<span class="badge b-red">No-show</span>' : '★'.repeat(x.score)}${x.comment && !x.noShow ? `<div class="small muted" style="text-align:left">${esc(x.comment)}</div>` : ''}</td></tr>`).join('')}</table></div>`);
+    form.querySelector('#ap-dir').hidden = b.dataset.v !== 'director';
   };
 }
 
@@ -315,17 +277,17 @@ async function viewRatings(main) {
 async function viewPayouts(main, end) {
   const [rep, hist] = await Promise.all([api('GET', `/api/admin/payouts/preview${end ? `?end=${end}` : ''}`), api('GET', '/api/admin/payouts')]);
   main.innerHTML = `<h2>Payouts</h2>
-    <p class="sub">${money(rep.payRate)} per game. Only games a coach marked Worked are paid. Unconfirmed games are held and roll into the next payout once confirmed.</p>
+    <p class="sub">${money(rep.payRate)} per game. Only games the division director marked Worked are paid. Unconfirmed games are held and roll into the next payout once confirmed.</p>
     <div class="filters"><label class="check">Pay period ending <input type="date" id="p-end" value="${rep.periodEnd}" style="width:auto"></label>
       <span class="small muted" style="align-self:center">${keyLabel(rep.periodStart)} – ${keyLabel(rep.periodEnd)} (and anything older not yet paid)</span></div>
     <div class="stats"><div class="stat"><div class="n">${money(rep.total)}</div><div class="l">To pay (${rep.lines.length} umpire${rep.lines.length === 1 ? '' : 's'})</div></div>
-      <div class="stat"><div class="n ${rep.held.length ? 'bad' : ''}">${rep.held.length}</div><div class="l">Games held (no coach confirmation yet)</div></div></div>
+      <div class="stat"><div class="n ${rep.held.length ? 'bad' : ''}">${rep.held.length}</div><div class="l">Games held (not confirmed yet)</div></div></div>
     ${rep.lines.length ? `<div class="tbl-wrap"><table><tr><th>Umpire</th><th>Venmo</th><th class="num">Games</th><th class="num">Amount</th></tr>
       ${rep.lines.map(l => `<tr><td><b>${esc(l.name)}</b><div class="small muted">${l.games.map(g => `${esc(keyLabel(g.date))} ${LABEL[g.slot].toLowerCase()}`).join(', ')}</div></td><td>${esc(l.venmo || '—')}</td><td class="num">${l.games.length}</td><td class="num"><b>${money(l.amount)}</b></td></tr>`).join('')}
       <tr><td colspan="3"><b>Total</b></td><td class="num"><b>${money(rep.total)}</b></td></tr></table></div>
       <div class="row mt"><a class="btn ghost" href="/api/admin/payouts/csv?end=${rep.periodEnd}">Download CSV</a><button class="btn" id="p-pay">I've sent these Venmo payments: mark paid</button></div>`
       : '<div class="empty">Nothing to pay for this period.</div>'}
-    ${rep.held.length ? `<h3>Held until a coach confirms</h3><div class="tbl-wrap"><table><tr><th>Game</th><th>Umpire</th></tr>${rep.held.map(h => `<tr><td>${esc(h.when)}<div class="small muted">${esc(h.game)}</div></td><td>${esc(h.name)} <span class="small muted">${LABEL[h.slot]}</span></td></tr>`).join('')}</table></div>` : ''}
+    ${rep.held.length ? `<h3>Held until the director confirms</h3><div class="tbl-wrap"><table><tr><th>Game</th><th>Umpire</th></tr>${rep.held.map(h => `<tr><td>${esc(h.when)}<div class="small muted">${esc(h.game)}</div></td><td>${esc(h.name)} <span class="small muted">${LABEL[h.slot]}</span></td></tr>`).join('')}</table></div>` : ''}
     <h3>Paid</h3>
     ${hist.payouts.length ? `<div class="tbl-wrap"><table><tr><th>Period</th><th>Marked paid</th><th class="num">Umpires</th><th class="num">Total</th><th></th></tr>${hist.payouts.map(p => `<tr><td>${keyLabel(p.periodStart)} – ${keyLabel(p.periodEnd)}</td><td>${fmtStamp(p.paidAt)}<div class="small muted">${esc(p.by)}</div></td><td class="num">${p.lines.length}</td><td class="num">${money(p.total)}</td><td><a class="link" href="/api/admin/payouts/csv?id=${p.id}">CSV</a></td></tr>`).join('')}</table></div>` : '<p class="muted small">No payouts yet.</p>'}`;
   $('#p-end').onchange = e => viewPayouts(main, e.target.value);
@@ -366,7 +328,7 @@ async function viewSync(main) {
       <div class="row">${Object.entries(last.counts).map(([k, v]) => `<span class="badge ${v && changeBadge[k] ? changeBadge[k] : 'b-gray'}">${v} ${k}</span>`).join('')}</div>
       ${last.errors.map(e => `<div class="note bad mt">${esc(e)}</div>`).join('')}
       ${last.warnings.map(e => `<div class="note warn mt">${esc(e)}</div>`).join('')}
-      ${last.counts.unsorted ? `<div class="note warn mt"><b>${last.counts.unsorted} event${last.counts.unsorted > 1 ? 's' : ''} didn't match a division</b>, so they were left out. Examples: ${last.unsortedSamples.map(s => `"${esc(s)}"`).join(', ')}. Fix this by adding the coach for that team on the People page, or a sorting rule under Settings.</div>` : ''}` : '<div class="empty mt">No syncs yet.</div>'}
+      ${last.counts.unsorted ? `<div class="note warn mt"><b>${last.counts.unsorted} event${last.counts.unsorted > 1 ? 's' : ''} didn't match a division</b>, so they were left out. Examples: ${last.unsortedSamples.map(s => `"${esc(s)}"`).join(', ')}. Fix this by adding that team to the teams list on the People page, or a sorting rule under Settings.</div>` : ''}` : '<div class="empty mt">No syncs yet.</div>'}
     <h3>What changed</h3>
     ${log.changes.length ? `<div class="tbl-wrap"><table><tr><th>When</th><th>Change</th><th>Game</th><th>Before → after</th></tr>${log.changes.slice(0, 200).map(c => `<tr><td class="small">${fmtStamp(c.at)}</td><td><span class="badge ${changeBadge[c.change] || 'b-gray'}">${esc(c.change)}</span></td><td class="small">${esc(c.summary)}<div class="muted">${c.start ? fmtWhen(c.start) : ''}</div></td>
       <td class="small">${c.before ? `${fmtWhen(c.before.start)} · ${esc(c.before.field || '')}<br>→ ${fmtWhen(c.after.start)} · ${esc(c.after.field || '')}` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted small">Nothing yet.</p>'}`;
@@ -399,13 +361,13 @@ async function viewSync(main) {
         ${(r.errors || []).map(e => `<div class="note bad mt">${esc(e)}</div>`).join('')}
         ${(r.warnings || []).map(e => `<div class="note warn mt">${esc(e)}</div>`).join('')}
         ${r.counts && r.counts.unsorted ? `<div class="note warn mt"><b>${r.counts.unsorted} event${r.counts.unsorted > 1 ? 's' : ''} didn't match a division</b> and would be skipped. Examples: ${(r.unsortedSamples || []).map(s => `"${esc(s)}"`).join(', ')}.</div>` : ''}
-        ${(r.unmatchedTeams && r.unmatchedTeams.length) ? `<div class="note warn mt"><b>Teams not on the coach list:</b> ${r.unmatchedTeams.map(esc).join(', ')}.</div>` : ''}
+        ${(r.unmatchedTeams && r.unmatchedTeams.length) ? `<div class="note warn mt"><b>Teams not on the teams list:</b> ${r.unmatchedTeams.map(esc).join(', ')}.</div>` : ''}
         ${(r.changes && r.changes.length) ? `<div class="tbl-wrap mt"><table><tr><th>Change</th><th>Game</th></tr>${r.changes.slice(0, 200).map(c => `<tr><td><span class="badge ${changeBadge[c.change] || 'b-gray'}">${esc(c.change)}</span></td><td class="small">${esc(c.summary || '')}<div class="muted">${c.start ? fmtWhen(c.start) : ''}</div></td></tr>`).join('')}</table></div>` : ''}`;
     } catch (err) { out.innerHTML = `<div class="note bad mt">${esc(err.message)}</div>`; }
   };
   const reset = $('#t-reset');
   if (reset) reset.onclick = async () => {
-    if (!(await confirmBox('Clear the test copy?', 'This deletes every practice game, umpire, coach, rating, payout and message on the test copy. Admin accounts and settings stay. The real app is not touched.', 'Clear test data', true))) return;
+    if (!(await confirmBox('Clear the test copy?', 'This deletes every practice game, umpire, payout and message on the test copy. Admin accounts and settings stay. The real app is not touched.', 'Clear test data', true))) return;
     try { await api('POST', '/api/admin/test/reset', {}); toast('Test copy cleared.'); } catch (err) { toast(err.message, true); }
     viewSync(main);
   };
@@ -445,7 +407,7 @@ async function viewSettings(main) {
   main.innerHTML = `<h2>Settings</h2><p class="sub">Changes apply right away.</p>
   <form id="set" class="form" style="max-width:640px">
     <fieldset><legend>Season</legend><div class="grid2">
-      <label>Season name<input name="seasonLabel" value="${esc(s.seasonLabel)}"><span class="small muted" style="font-weight:400">Ratings roll up per season by this name.</span></label>
+      <label>Season name<input name="seasonLabel" value="${esc(s.seasonLabel)}"><span class="small muted" style="font-weight:400">Shown on reports for this season.</span></label>
       ${num('weeklyCap', 'Games per umpire per week', 'Mon–Sun')}
     </div></fieldset>
     <fieldset><legend>Pay</legend><div class="grid2">
@@ -459,7 +421,6 @@ async function viewSettings(main) {
     <fieldset><legend>Reminders and alerts (Eastern time)</legend><div class="grid2">
       <label>Sunday weekly schedule at${hours('weeklyReminderHour')}</label>
       <label>Day-before reminder at${hours('dayBeforeHour')}</label>
-      <label>Daily coach confirm nudge at${hours('coachNudgeHour')}</label>
       ${num('reconfirmHours', 'Hours to reconfirm a moved game')}
       ${num('gapAlertHours', 'Coverage alert window (hours)')}
       ${num('defaultGameMinutes', 'Game length if the feed has none (min)')}
@@ -480,16 +441,16 @@ async function viewSettings(main) {
       seasonLabel: v.seasonLabel.trim(), payoutAnchor: v.payoutAnchor, appUrl: v.appUrl.trim(), directorEmail: v.directorEmail.trim().toLowerCase(),
       adminEmails: v.adminEmails.split(/[,\s]+/).filter(Boolean), textsEnabled: !!v.textsEnabled
     };
-    for (const k of ['weeklyCap', 'payRate', 'reconfirmHours', 'gapAlertHours', 'defaultGameMinutes', 'weeklyReminderHour', 'dayBeforeHour', 'coachNudgeHour']) body[k] = Number(v[k]);
+    for (const k of ['weeklyCap', 'payRate', 'reconfirmHours', 'gapAlertHours', 'defaultGameMinutes', 'weeklyReminderHour', 'dayBeforeHour']) body[k] = Number(v[k]);
     if (body.adminEmails.length > 4) return toast('Four admin seats at most.', true);
     if (!body.adminEmails.includes(S.me.email) && !(await confirmBox('Remove yourself as admin?', 'Your email is not in the admin list, so you\'ll lose access to these pages.', 'Save anyway', true))) return;
     try { body.rules = JSON.parse(v.rules); } catch (_) { return toast('The sorting rules aren\'t valid JSON.', true); }
     try { await api('PUT', '/api/admin/settings', body); toast('Settings saved.'); boot(); } catch (err) { toast(err.message, true); }
   };
   $('#run-jobs').onclick = async () => {
-    try { const r = await api('POST', '/api/admin/run-jobs'); toast(`Done. Reminders: ${r.dayBefore}, weekly: ${r.weekly}, alerts: ${r.gapAlerts}, coach nudges: ${r.coachNudges}.`); } catch (e) { toast(e.message, true); }
+    try { const r = await api('POST', '/api/admin/run-jobs'); toast(`Done. Reminders: ${r.dayBefore}, weekly: ${r.weekly}, alerts: ${r.gapAlerts}.`); } catch (e) { toast(e.message, true); }
   };
 }
 
 
-export { viewCoverage, viewPeople, viewRatings, viewPayouts, viewSync, viewMessages, viewSettings, easternToIso };
+export { viewCoverage, viewPeople, viewPayouts, viewSync, viewMessages, viewSettings, easternToIso };

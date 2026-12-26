@@ -30,7 +30,7 @@ Read these before starting work:
 | `server.js` | All HTTP routes |
 | `lib/games.js` | Umpire sign-up rules, swaps, urgent openings, admin assign |
 | `lib/sync.js`, `lib/ical.js`, `lib/secsv.js` | Schedule import: iCal feed or SportsEngine HQ CSV export; moved/cancelled reconciliation |
-| `lib/coach.js` | Coach confirmations and umpire ratings (slim-down: confirm-worked moves to the director; ratings dropped; coach role removed) |
+| `lib/confirm.js` | Director (or admin) confirm-worked: marks who worked each student game, which drives payouts (was `lib/coach.js`; coach role and umpire ratings removed in the slim-down) |
 | `lib/payouts.js` | Biweekly umpire payouts |
 | `lib/jobs.js` | Timed jobs (reminders, alerts, reconfirm expiry) run by Cloud Scheduler |
 | `lib/notify.js` | Email (Gmail/SMTP) and text (Twilio); every message logged to the outbox |
@@ -40,7 +40,7 @@ Read these before starting work:
 | `test/fixtures/2026-farm-schedule-export.csv` | Real 2026 Farm schedule with real scores, coach names replaced. The standings answer key for Sprint 3 |
 | `scripts/demo-seed.js` | Fills a local copy with fake data |
 
-**Being removed in the slim-down** (modules, their routes, front-end and tests): `lib/scores.js`, `lib/standings.js`, `lib/brackets.js`, `lib/pitching.js`, `lib/pitchlog.js`, `lib/roster.js`, `lib/snackshack.js`, `lib/simulator.js`, and `public/js/{scores,standings,pitching,snack}.js`. `lib/closures.js` is trimmed to a light rainout (unassign umpires & notify), and `lib/coach.js` shrinks to director-run confirm-worked. Track progress in `docs/SPRINTS.md`.
+**Being removed in the slim-down** (modules, their routes, front-end and tests): `lib/scores.js`, `lib/standings.js`, `lib/brackets.js`, `lib/pitching.js`, `lib/pitchlog.js`, `lib/roster.js`, `lib/snackshack.js`, `lib/simulator.js`, and `public/js/{scores,standings,pitching,snack}.js`. `lib/closures.js` is trimmed to a light rainout (unassign umpires & notify), and `lib/coach.js` shrinks to director-run confirm-worked (now `lib/confirm.js`). Track progress in `docs/SPRINTS.md`.
 
 ## Commands
 

@@ -23,13 +23,13 @@ beforeEach(async () => {
   H.reset(); app.clearJars();
   process.env.ADMIN_EMAILS = 'john@qybsl.test';
   await app.ok('john', 'POST', '/api/auth/signup', { role: 'admin', email: 'john@qybsl.test', pin: '1234', name: 'John' });
-  // A coach list so team names on the schedule have something to match against.
-  await app.ok('john', 'POST', '/api/admin/roster/coaches',
-    'name,email,mobile,team,division\n' +
-    'Coach Q,q@x.test,6175550101,QCARE (BUCKLEY),Farm 8\n' +
-    'Coach S,s@x.test,6175550102,SINC LAW P.C. (BYRNE),Farm 8\n' +
-    'Coach L,l@x.test,,QUINCY LOCK (FEENEY),Farm 9\n' +
-    'Coach H,h@x.test,,HERITAGE COMPANIES (TOLAND),Farm 9\n');
+  // A teams list so team names on the schedule have something to match against.
+  await app.ok('john', 'POST', '/api/admin/roster/teams',
+    'team,division\n' +
+    'QCARE (BUCKLEY),Farm 8\n' +
+    'SINC LAW P.C. (BYRNE),Farm 8\n' +
+    'QUINCY LOCK (FEENEY),Farm 9\n' +
+    'HERITAGE COMPANIES (TOLAND),Farm 9\n');
 });
 
 // A first schedule: three student games plus one T-ball game the app skips.
@@ -100,14 +100,14 @@ test('a preview saves nothing and messages no one', async () => {
 // ── 2. Clean-import validation ───────────────────────────────────────────────
 
 test('an unmatched team is named, in the preview and in the upload, never dropped', async () => {
-  // GIANTS is nowhere on the coach list. The game still imports, but the import
-  // calls it out so the board can fix the spelling or add the coach.
+  // GIANTS is nowhere on the teams list. The game still imports, but the import
+  // calls it out so the board can fix the spelling or add the team.
   const csvBad = H.seCsv([
     H.seRow(H.fut(3), '5:30 PM', 'FARM 8 > JF8- QCARE  (BUCKLEY)', 'FARM 8 > JF8- GIANTS OF QUINCY', 'Quarry Hills - Field B > Quarry Hills - Field B')
   ]);
   const prev = await app.ok('john', 'POST', '/api/admin/schedule-upload/preview', { text: csvBad, season: 'Test Spring' });
   assert(prev.unmatchedTeams.some(t => /GIANTS/i.test(t)), `preview should name GIANTS: ${JSON.stringify(prev.unmatchedTeams)}`);
-  assert(prev.warnings.some(w => /GIANTS/i.test(w) && /coach list/i.test(w)), 'preview warns about the unmatched team');
+  assert(prev.warnings.some(w => /GIANTS/i.test(w) && /teams list/i.test(w)), 'preview warns about the unmatched team');
 
   const act = await app.ok('john', 'POST', '/api/admin/schedule-upload', { text: csvBad, filename: 'bad.csv', season: 'Test Spring' });
   assert.deepStrictEqual(act.unmatchedTeams, prev.unmatchedTeams, 'the upload names the same unmatched team the preview did');
@@ -119,7 +119,7 @@ test('an unmatched team is named, in the preview and in the upload, never droppe
 test('a fully matched import reports no unmatched teams', async () => {
   const r = await app.ok('john', 'POST', '/api/admin/schedule-upload', { text: csv1(), filename: 'e.csv', season: 'Test Spring' });
   assert.deepStrictEqual(r.unmatchedTeams, [], `expected a clean import: ${JSON.stringify(r.unmatchedTeams)}`);
-  assert(!r.warnings.some(w => /coach list/i.test(w)), 'no unmatched-team warning on a clean import');
+  assert(!r.warnings.some(w => /teams list/i.test(w)), 'no unmatched-team warning on a clean import');
 });
 
 // ── 3. Backup and restore, record for record ─────────────────────────────────

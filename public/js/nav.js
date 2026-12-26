@@ -3,8 +3,7 @@ import { $, esc, SLOTS, LABEL, S, api, toast, fmtDay, fmtTime, fmtWhen, fmtStamp
 import { renderAuth } from './auth.js';
 import { viewToday } from './today.js';
 import { viewOpen, viewMine, viewPay } from './umpire.js';
-import { viewCoach } from './coach.js';
-import { viewCoverage, viewPeople, viewRatings, viewPayouts, viewSync, viewMessages, viewSettings } from './admin.js';
+import { viewCoverage, viewPeople, viewPayouts, viewSync, viewMessages, viewSettings } from './admin.js';
 import { viewAccount } from './account.js';
 import { viewClosures } from './closures.js';
 import { viewTeams, viewBackup } from './data.js';
@@ -28,17 +27,16 @@ async function boot() {
 }
 
 // ── Roles, destinations and icons ─────────────────────────────────────────────
-const ROLE_NAMES = { umpire: 'Umpire', coach: 'Coach', director: 'Division director', admin: 'Board admin' };
+const ROLE_NAMES = { umpire: 'Umpire', director: 'Division director', admin: 'Board admin' };
 function rolesFor(me) {
   const r = [];
   if (me.umpire) r.push('umpire');
-  if (me.coach) r.push('coach');
   if (me.director && (me.director.divisions || []).length) r.push('director');
   if (me.isAdmin) r.push('admin');
   return r;
 }
 function defaultRole(roles) {
-  for (const r of ['admin', 'director', 'coach', 'umpire']) if (roles.includes(r)) return r;
+  for (const r of ['admin', 'director', 'umpire']) if (roles.includes(r)) return r;
   return roles[0] || 'account';
 }
 
@@ -46,9 +44,8 @@ function defaultRole(roles) {
 // behind "More". "Account" is always reachable from More.
 const ROLE_NAV = {
   umpire:   { bar: ['today', 'open', 'mine', 'pay'] },
-  coach:    { bar: ['today', 'coach'] },
   director: { bar: ['today', 'cov'] },
-  admin:    { bar: ['today', 'cov'], more: ['closures', 'people', 'teams', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
+  admin:    { bar: ['today', 'cov'], more: ['closures', 'people', 'teams', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
   account:  { bar: ['today'] }
 };
 function navFor(role) {
@@ -65,10 +62,8 @@ const DEST = {
   open:     { label: 'Open',     icon: 'list',      view: viewOpen },
   mine:     { label: 'My games', icon: 'calendar',  view: viewMine },
   pay:      { label: 'Pay',      icon: 'dollar',    view: viewPay },
-  coach:    { label: 'My team',  icon: 'calendar',  view: viewCoach },
   cov:      { label: 'Coverage', icon: 'clipboard', view: viewCoverage },
   people:   { label: 'People',   icon: 'people',    view: viewPeople },
-  ratings:  { label: 'Ratings',  icon: 'star',      view: viewRatings },
   payouts:  { label: 'Payouts',  icon: 'dollar',    view: viewPayouts },
   sync:     { label: 'Schedule', icon: 'sync',      view: viewSync },
   msgs:     { label: 'Messages', icon: 'mail',      view: viewMessages },
