@@ -8,7 +8,6 @@ import { viewOpen, viewMine, viewPay } from './umpire.js';
 import { viewCoach } from './coach.js';
 import { viewCoverage, viewPeople, viewRatings, viewPayouts, viewSync, viewMessages, viewSettings } from './admin.js';
 import { viewAccount } from './account.js';
-import { viewViolations } from './pitching.js';
 import { viewClosures } from './closures.js';
 import { viewTeams, viewBackup } from './data.js';
 
@@ -50,8 +49,8 @@ function defaultRole(roles) {
 const ROLE_NAV = {
   umpire:   { bar: ['today', 'open', 'mine', 'pay'], more: ['standings'] },
   coach:    { bar: ['today', 'coach', 'scores', 'standings'] },
-  director: { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'violations', 'entersse'] },
-  admin:    { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'violations', 'closures', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
+  director: { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'entersse'] },
+  admin:    { bar: ['today', 'cov', 'scores', 'standings'], more: ['brackets', 'closures', 'people', 'teams', 'entersse', 'ratings', 'payouts', 'sync', 'msgs', 'settings', 'backup'] },
   account:  { bar: ['today'] }
 };
 function navFor(role) {
@@ -81,7 +80,6 @@ const DEST = {
   standings:{ label: 'Standings', icon: 'rank',     view: viewStandings },
   brackets: { label: 'Playoffs', icon: 'trophy',    view: viewBrackets },
   entersse: { label: 'Enter in SE', icon: 'send',   view: viewEnterSE },
-  violations:{ label: 'Pitch alerts', icon: 'warn', view: viewViolations },
   closures: { label: 'Closures', icon: 'cloud',     view: viewClosures },
   teams:    { label: 'Teams',    icon: 'roster',    view: viewTeams },
   backup:   { label: 'Backup',   icon: 'save',      view: viewBackup },
