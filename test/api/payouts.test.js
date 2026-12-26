@@ -1,4 +1,4 @@
-// Payouts: only coach-confirmed "worked" games are paid; no-shows are held.
+// Payouts: only director-confirmed "worked" games are paid; no-shows are held.
 // Ported from flow.test.js.
 const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert');
@@ -11,15 +11,14 @@ before(async () => { app = await H.startApp(); });
 after(() => app.close());
 beforeEach(async () => { H.reset(); app.clearJars(); W = await H.world(app); });
 
-// A finished game, confirmed: Alice worked, Bob was a no-show.
+// A finished game, confirmed by the admin: Alice worked, Bob was a no-show.
 async function confirmedGame() {
   const start = new Date(Date.now() - 3 * 3600e3).toISOString();
   const { id } = await app.ok('john', 'POST', '/api/admin/games',
     { start, division: 'Farm 8', home: 'Red Sox', away: 'Yankees', field: 'Quarry Hills Field A' });
   await app.ok('john', 'POST', `/api/admin/games/${id}/assign`, { slot: 'plate', umpireId: 'alice@x.test', force: true });
   await app.ok('john', 'POST', `/api/admin/games/${id}/assign`, { slot: 'field', umpireId: 'bob@x.test', force: true });
-  await app.ok('red', 'POST', '/api/auth/signup', { role: 'coach', email: 'red@x.test', pin: '2222', name: 'Coach Red' });
-  await app.ok('red', 'POST', '/api/coach/confirm', { gameId: id, results: { plate: 'worked', field: 'noshow' } });
+  await app.ok('john', 'POST', `/api/admin/games/${id}/confirm`, { results: { plate: 'worked', field: 'noshow' } });
   return id;
 }
 

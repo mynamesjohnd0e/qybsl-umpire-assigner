@@ -1,14 +1,17 @@
-# Quincy Youth Baseball - League Operations
+# Quincy Youth Baseball - Umpire Scheduling
 
-League app for Quincy Youth Baseball & Softball (QYBSL). Today it schedules Farm student umpires; over the 2026–27 off-season it grows into the league's operations app: scores, standings, playoff brackets, pitch counts, rainouts and Snack Shack sign-ups. The product owner is John Higgins (Director of Baseball Operations). He is not a developer: explain choices in plain language and keep the code simple to read.
+League app for Quincy Youth Baseball & Softball (QYBSL). It does one job: **umpire scheduling.** It imports the game schedule from SportsEngine, lets Farm student umpires sign up (with swaps and urgent openings), tracks the outside assignor's status on the patched divisions, sends reminders, confirms who worked, and runs biweekly payouts. The product owner is John Higgins (Director of Baseball Operations). He is not a developer: explain choices in plain language and keep the code simple to read.
+
+> **Scope change (Dec 2026): refocused to umpire scheduling only.** The app briefly grew into full league operations (scores, standings, playoff brackets, pitch counts, Snack Shack). Those features are being **removed** to return the app to its one job. What stays, what goes, the decisions behind it, and the phased carve-out are in `docs/SPRINTS.md` ("Slim-down"). The parked league-ops vision is kept, clearly marked, in `docs/PLAN.md` so it can be revived later.
 
 Read these before starting work:
-- `docs/PLAN.md` – what we're building and every decision already made. Don't re-ask decided questions.
-- `docs/SPRINTS.md` – the sprint plan, the testing approach and the definition of done. Work happens in sprint order.
-- `docs/UMPIRE_SPEC.md` – the original umpire scheduling requirements (already built).
+- `docs/SPRINTS.md` – the slim-down plan and phases, the testing approach and the definition of done. Work happens in phase order.
+- `docs/PLAN.md` – the current umpire-only scope and the five scope decisions, followed by the parked league-ops plan.
+- `docs/UMPIRE_SPEC.md` – the original umpire scheduling requirements.
+- `docs/FRONTEND.md` – the front-end requirements and screens.
 - The living versions of the plan are in a Claude Doc: https://claude.ai/artifact/PXviRPquoZzbV8hhHMjSEb. If the two disagree, ask John which wins.
 
-**Current sprint: Sprint 10 (Apr 12–30, 2027) – Whole-app dress rehearsal: one synthetic league across all five divisions (`test/helpers/league2027.js`) and one end-to-end walk (`test/api/e2e-season.test.js`) that drives every feature in season order as the real roles, checking the handoffs between them (import → rosters → staffing → scores → standings → brackets → pitching → rainouts → Snack Shack → payouts → backup).** See `docs/SPRINTS.md`. (Sprints 0–9 are merged.)
+**Current work: the slim-down to umpire-only (Dec 2026).** Carving out scores, standings, brackets, pitch counts, player rosters, Snack Shack and the season simulator; dropping the coach role (the division director confirms umpires worked instead); trimming rainouts to a light "game off → take umpires off it & notify"; dropping umpire ratings for v1 (kept: payouts, division directors). Keep `npm test` green at every phase. See `docs/SPRINTS.md`.
 
 ## Stack and conventions
 
@@ -27,7 +30,7 @@ Read these before starting work:
 | `server.js` | All HTTP routes |
 | `lib/games.js` | Umpire sign-up rules, swaps, urgent openings, admin assign |
 | `lib/sync.js`, `lib/ical.js`, `lib/secsv.js` | Schedule import: iCal feed or SportsEngine HQ CSV export; moved/cancelled reconciliation |
-| `lib/coach.js` | Coach confirmations and umpire ratings |
+| `lib/confirm.js` | Director (or admin) confirm-worked: marks who worked each student game, which drives payouts (was `lib/coach.js`; coach role and umpire ratings removed in the slim-down) |
 | `lib/payouts.js` | Biweekly umpire payouts |
 | `lib/jobs.js` | Timed jobs (reminders, alerts, reconfirm expiry) run by Cloud Scheduler |
 | `lib/notify.js` | Email (Gmail/SMTP) and text (Twilio); every message logged to the outbox |
@@ -36,6 +39,8 @@ Read these before starting work:
 | `test/` | Tests (`npm test`) |
 | `test/fixtures/2026-farm-schedule-export.csv` | Real 2026 Farm schedule with real scores, coach names replaced. The standings answer key for Sprint 3 |
 | `scripts/demo-seed.js` | Fills a local copy with fake data |
+
+**Being removed in the slim-down** (modules, their routes, front-end and tests): `lib/scores.js`, `lib/standings.js`, `lib/brackets.js`, `lib/pitching.js`, `lib/pitchlog.js`, `lib/roster.js`, `lib/snackshack.js`, `lib/simulator.js`, and `public/js/{scores,standings,pitching,snack}.js`. `lib/closures.js` is trimmed to a light rainout (unassign umpires & notify), and `lib/coach.js` shrinks to director-run confirm-worked (now `lib/confirm.js`). Track progress in `docs/SPRINTS.md`.
 
 ## Commands
 
@@ -64,28 +69,27 @@ John's instruction: tests must functionally test the code, not be green checkbox
 2. **Boundaries, not one happy case.** Every numeric or date rule is tested on both sides of each edge (20/21 pitches, 23h59m/24h01m, Apr 30/May 1 birthdays, Sunday/Monday week line).
 3. **Assert outcomes, not status codes.** Check what changed in the stored data and exactly who was messaged (and who was not), the way a real user would notice.
 4. **Drive the app as real roles** through the HTTP API for scenario tests (umpire, home coach, away coach, other team's coach, division director, other division's director, admin, signed out).
-5. **Pure rules get table tests and property-based tests** (`fast-check`): invariants such as total wins = total losses, more pitches never means fewer rest days.
-6. **Real data as an oracle:** the 2026 fixture's real scores must produce the standings computed by a separate, simpler test-only calculation.
-7. **Time comes from one injectable clock** (Sprint 0 adds `lib/clock.js`). Never call `new Date()`/`Date.now()` directly in `lib/` once that exists.
-8. **Concurrency is tested against the Firestore emulator**, not only the local JSON store.
-9. **Mutation testing (Stryker) is the gate:** ≥ 85% mutation score for rules code (sign-up rules, pitch eligibility, standings, brackets), ≥ 70% elsewhere. Surviving mutants get tests, not exclusions, unless John agrees.
+5. **Pure rules get table tests and property-based tests** (`fast-check`): invariants of the umpire rules — e.g. a worked spot is paid exactly once, an umpire never holds two slots in the same game, only a plate-qualified umpire can take the plate.
+6. **Real data as an oracle:** the 2026 Farm schedule fixture must import to exactly the right games and umpire slots.
+7. **Time comes from one injectable clock** (`lib/clock.js`). Never call `new Date()`/`Date.now()` directly in `lib/`.
+8. **Concurrency is tested against the Firestore emulator**, not only the local JSON store (e.g. two umpires claiming the last slot at once — exactly one wins).
+9. **Mutation testing (Stryker) is the gate:** ≥ 85% mutation score for rules code (umpire sign-up/swap/urgent rules, payout calculation), ≥ 70% elsewhere. Surviving mutants get tests, not exclusions, unless John agrees.
 10. **Every bug gets a failing test before the fix.**
 
 The full definition of done is at the end of `docs/SPRINTS.md`. A sprint is not done until every item holds.
 
-## League rules quick reference (details in docs/PLAN.md)
+## Umpire rules quick reference (details in docs/PLAN.md)
 
-- Pitch limits (Cal Ripken Minors and Majors 2026 rulebooks): league age 9–10 max 75/day, 11–12 max 85/day. Rest: 1–20 pitches 0 days, 21–35 one, 36–50 two, 51–65 three, 66+ four. A pitcher at the max may finish the current batter. Pitches in suspended games count. Limits live in Settings, not code.
-- 12-year-olds: all 12-year-olds on a team combined may pitch at most 12 innings per Mon–Sun week. Store innings as outs.
-- League age = age on April 30 of the season year, from the roster birthdate. Keep the league age, discard the birthdate.
-- "N days rest" means eligible on the (N+1)th day (confirmed by John): a pitcher with 4 days rest who throws Monday is eligible Saturday. In Settings as `restEligibleOffset` (1).
-- Standings: winning percentage, tie = half a win. Tiebreakers: head-to-head, fewest runs allowed (full season), coin toss recorded by the division director. Forfeit = 6–0.
-- Playoffs: Majors 6-team double elimination; Minors 5-team single; Farm 8, Farm 9, Babe Ruth single. All teams qualify; higher seed is home.
-- Messaging: coaches, umpires and Snack Shack volunteers get email/text. Umpires' parents are copied on umpire messages (the one family exception). No other parent or family address is ever messaged; families hear through SportsEngine.
-- Pitch violations warn and report; the app never blocks saving a count.
+- **Two tracks.** Farm games use two student umpires who sign up themselves (swaps, urgent openings, admin assign). Minors/Majors/Babe Ruth are "patched": an outside assignor staffs them and the app tracks the status (Not requested / Requested / Confirmed).
+- **Sign-up rules** (in `lib/games.js`): only a plate-qualified umpire can take the plate; one umpire holds at most one slot per game; an umpire can't take a game that overlaps one they already hold.
+- **Confirm worked → biweekly payouts.** The division director confirms who worked; a worked spot is paid exactly once, a no-show is never paid.
+- **Rainouts (light).** When a game is off, assigned umpires come off it and are notified (with parents copied); there's no pay for it. No field-closure UI, no standings/score effects (those are gone).
+- **Messaging:** email/text go to umpires; umpires' parents are copied on umpire messages (the one family exception, because umpires are minors doing paid work). No other family address is ever messaged; families hear through SportsEngine.
+- **Removed in the slim-down** (kept parked in `docs/PLAN.md`): pitch counts & eligibility, standings & tiebreakers, playoff brackets, score entry, player rosters/league ages, Snack Shack.
 
 ## Data and privacy
 
-- Players are minors. Store name, jersey number and league age only. No birthdates after upload, no player contact details.
-- Never commit real SportsEngine exports or rosters with real names. Fixtures use made-up names.
-- Umpire ratings are admin-only and never shown to umpires or coaches.
+- Store only what umpire scheduling needs: the umpire's contact, a parent's contact (for the message copy), and Venmo (for pay).
+- No player data. Player rosters, birthdates and league ages leave with the pitch-count/standings features.
+- Never commit real SportsEngine exports or lists with real names. Fixtures use made-up names.
+- Umpire ratings are being dropped for v1 (they depended on coaches); the data stays admin-only until removed.

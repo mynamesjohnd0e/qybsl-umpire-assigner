@@ -1,5 +1,29 @@
 # Front-End Requirements – League Operations
 
+> ## ⚠️ Parked — superseded by the umpire-only slim-down (Dec 2026)
+>
+> This document was written for the **league-operations** expansion (scores, standings,
+> playoff brackets, pitch counts, Snack Shack, player rosters). That expansion is being
+> **removed** to return the app to its one job, umpire scheduling. See `docs/SPRINTS.md`
+> ("Slim-down") and `docs/PLAN.md` (current scope + parked vision) for what we build now.
+>
+> **What the front end actually is after the slim-down (the screens that stay):**
+> - **Umpire:** Today, Open games, My games, Pay.
+> - **Division director:** Today, Coverage (assign/urgent, **confirm who worked**), and
+>   **rain out / put a game back on** from a game card — their division only.
+> - **Board admin:** Coverage, People, Teams, Payouts, Schedule sync, Messages, Settings,
+>   Backup — across all divisions.
+>
+> **What is gone from the plan below:** the Scores (§5.1), Standings (§5.2), Playoffs &
+> brackets (§5.3), Pitch logging (§5.4), Eligibility (§5.5) and Pitch-violations (§5.6)
+> screens; the **Snack Shack** public sign-up and staff screens; player/roster upload
+> (teams now carry only **name + division**). The **coach role is gone** — the division
+> director confirms umpires worked. **Umpire ratings are dropped** for v1. **Field
+> closures (§5.7) are replaced by a light per-game rainout** (mark a game rained out →
+> its umpires come off it and are notified, no pay; "put back on" reverses it); there is
+> no field/window closure UI. Everything below is kept only as the **parked** design for a
+> possible future league-ops revival.
+
 Status: **Approved — all decisions locked**, Nov 12, 2026. Owner: John Higgins.
 Companion to `docs/PLAN.md` (what we're building) and `docs/SPRINTS.md` (how we build and test).
 This document covers only the **web app people see** — the screens — not the server rules, which already exist.

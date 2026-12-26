@@ -9,7 +9,7 @@
   "coverageAnalysis": "off",
   "mutate": [
     "lib/auth.js",
-    "lib/coach.js",
+    "lib/confirm.js",
     "lib/jobs.js",
     "lib/notify.js",
     "lib/people.js",
@@ -18,9 +18,7 @@
     "lib/settings.js",
     "lib/sync.js",
     "lib/store.js",
-    "lib/pitchlog.js",
     "lib/closures.js",
-    "lib/snackshack.js",
     "lib/backup.js"
   ],
   "thresholds": { "high": 85, "low": 70, "break": 70 },

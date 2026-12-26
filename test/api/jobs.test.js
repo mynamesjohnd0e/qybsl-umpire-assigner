@@ -42,26 +42,6 @@ test('a coverage gap alert fires for soon, uncovered games', async () => {
   assert(n >= 1, 'at least one open game within the horizon');
 });
 
-test('coaches are nudged about an unconfirmed finished game, then not once confirmed', async () => {
-  const todayKey = etDateKey(new Date());
-  const start = new Date(etDayStart(addDaysToKey(todayKey, -1)).getTime() + 12 * 3600e3).toISOString(); // yesterday noon
-  const now = new Date(etDayStart(todayKey).getTime() + 10 * 3600e3);                                   // today 10am ET
-  const { id } = await app.ok('john', 'POST', '/api/admin/games',
-    { start, division: 'Farm 8', home: 'Red Sox', away: 'Yankees', field: 'Quarry Hills Field A' });
-  await app.ok('john', 'POST', `/api/admin/games/${id}/assign`, { slot: 'plate', umpireId: 'alice@x.test', force: true });
-
-  const s = await settings();
-  const sent = await H.jobs().coachNudges(now, s, {});
-  assert(sent >= 1, 'the owning coach is nudged');
-  const nudges = (await H.outbox()).filter(m => m.kind === 'coach-nudge');
-  assert(nudges.some(m => m.to === 'red@x.test'), 'nudge went to the Red Sox coach');
-
-  // Once confirmed, the nudge stops.
-  await app.ok('red', 'POST', '/api/auth/signup', { role: 'coach', email: 'red@x.test', pin: '2222', name: 'Coach Red' });
-  await app.ok('red', 'POST', '/api/coach/confirm', { gameId: id, results: { plate: 'worked' } });
-  assert.strictEqual(await H.jobs().coachNudges(now, s, {}), 0, 'no nudge after confirmation');
-});
-
 test('the day-before reminder fires once, on Sunday, across the spring DST change', async () => {
   // DST 2027 begins Sunday Mar 14 (clocks jump 2am→3am). A game Monday Mar 15 at
   // 5:30pm must get its day-before reminder on Sunday Mar 14 at the configured

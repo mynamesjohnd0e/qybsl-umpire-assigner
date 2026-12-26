@@ -6,14 +6,9 @@ const clock = require('./lib/clock');
 const auth = require('./lib/auth');
 const people = require('./lib/people');
 const G = require('./lib/games');
-const coach = require('./lib/coach');
-const scores = require('./lib/scores');
-const pitchlog = require('./lib/pitchlog');
+const confirmWorked = require('./lib/confirm');
 const closures = require('./lib/closures');
-const snackshack = require('./lib/snackshack');
 const backup = require('./lib/backup');
-const { standings } = require('./lib/standings');
-const brackets = require('./lib/brackets');
 const payouts = require('./lib/payouts');
 const jobs = require('./lib/jobs');
 const { runSync } = require('./lib/sync');
@@ -38,11 +33,6 @@ const h = fn => async (req, res) => {
 };
 
 app.get('/health', (_req, res) => res.send('ok'));
-
-// ── Snack Shack public sign-up (no account) ───────────────────────────────────
-app.get('/api/public/snack/shifts', h(async () => ({ shifts: await snackshack.publicShifts() })));
-app.post('/api/public/snack/signup', h(async req => snackshack.signUp(req.body || {})));
-app.post('/api/public/snack/cancel', h(async req => snackshack.cancel(req.body?.s || req.body?.signupId, req.body?.t || req.body?.token)));
 
 // ── Sign up / sign in ────────────────────────────────────────────────────────
 app.post('/api/auth/signup', h(async (req, res) => {
@@ -133,113 +123,6 @@ app.post('/api/umpire/swap/:id/cancel', auth.requireUmpire, h(async req => { awa
 app.post('/api/umpire/swap/:id/accept', auth.requireUmpire, h(async req => { await G.acceptSwap(req.user.email, req.params.id); }));
 app.post('/api/umpire/reconfirm', auth.requireUmpire, h(async req => { await G.reconfirm(req.user.email, req.body.gameId, req.body.slot, !!req.body.yes); }));
 
-// ── Coaches ──────────────────────────────────────────────────────────────────
-app.get('/api/coach/games', auth.requireCoach, h(async req => {
-  const games = await coach.coachGames(req.user);
-  const dir = new Map((await store.list('people')).map(p => [p.email, p.name]));
-  const ratings = (await store.list('ratings')).filter(r => r.coachId === req.user.email && !r.noShow);
-  const now = clock.now();
-  return {
-    pending: !!req.user.coach?.pending, teams: req.user.coach?.teams || [],
-    games: games.filter(g => G.isLive(g)).sort((a, b) => b.start.localeCompare(a.start)).map(g => ({
-      id: g.id, division: g.division, home: g.home, away: g.away, summary: g.summary, field: g.field, start: g.start,
-      started: new Date(g.start) <= now,
-      slots: Object.fromEntries(G.SLOTS.map(k => [k, {
-        umpire: g.slots[k].umpireId ? dir.get(g.slots[k].umpireId) || g.slots[k].umpireId : null,
-        worked: g.slots[k].worked, paid: !!g.slots[k].paidPayoutId,
-        myRating: ratings.find(r => r.gameId === g.id && r.slot === k) || null
-      }]))
-    }))
-  };
-}));
-app.post('/api/coach/confirm', auth.requireCoach, h(async req => { await coach.confirmGame(req.user, req.body.gameId, req.body.results); }));
-app.post('/api/coach/rate', auth.requireCoach, h(async req => { await coach.rate(req.user, req.body.gameId, req.body.slot, req.body.score, req.body.comment); }));
-
-// ── Scores (coach side) ───────────────────────────────────────────────────────
-app.get('/api/coach/scores', auth.requireCoach, h(async req => {
-  const now = clock.now();
-  const games = await coach.coachAllGames(req.user);
-  return {
-    games: games.filter(g => G.isLive(g)).sort((a, b) => b.start.localeCompare(a.start)).map(g => ({
-      id: g.id, division: g.division, home: g.home, away: g.away, summary: g.summary, field: g.field, start: g.start,
-      started: new Date(g.start) <= now, side: coach.coachSide(req.user, g), score: scores.scoreView(g)
-    }))
-  };
-}));
-app.post('/api/coach/score', auth.requireCoach, h(async req => scores.scoreView(await scores.enterScore(req.user, req.body.gameId, req.body))));
-app.post('/api/coach/score/confirm', auth.requireCoach, h(async req => scores.scoreView(await scores.confirmScore(req.user, req.body.gameId, req.body))));
-app.post('/api/coach/score/dispute', auth.requireCoach, h(async req => scores.scoreView(await scores.disputeScore(req.user, req.body.gameId, req.body.note))));
-
-// ── Pitch counts ──────────────────────────────────────────────────────────────
-app.post('/api/coach/pitches', auth.requireCoach, h(async req => pitchlog.logPitches(req.user, req.body || {})));
-app.get('/api/pitching/eligibility', auth.requireUser, h(async req => pitchlog.playerEligibility(req.query.playerId, req.query.date)));
-// Pre-game eligibility for both teams: the two teams' coaches, the division
-// director and the board can see it (opponents included).
-app.get('/api/games/:id/eligibility', auth.requireUser, h(async req => {
-  const g = await store.get('games', req.params.id);
-  if (!g) throw new Error('Game not found.');
-  if (!(req.user.isAdmin || auth.managesDivision(req.user, g.division) || coach.coachOwns(req.user, g))) {
-    const e = new Error('Only the two teams\' coaches and the division director can see this.'); e.status = 403; throw e;
-  }
-  return pitchlog.gameEligibility(g);
-}));
-
-// ── Standings (coaches, directors and the board see them in the app) ──────────
-app.get('/api/standings', auth.requireUser, h(async () => {
-  const games = (await store.list('games')).filter(g => g.score?.status === 'final' && G.isLive(g));
-  const coinTosses = await store.list('cointosses');
-  const byDiv = {};
-  for (const g of games) (byDiv[g.division] ||= []).push(g);
-  const out = {};
-  for (const [division, gs] of Object.entries(byDiv)) {
-    out[division] = standings(gs, { coinTosses: coinTosses.filter(c => c.division === division) });
-  }
-  return { standings: out };
-}));
-app.post('/api/admin/standings/coin-toss', auth.requireDirectorOrAdmin, h(async req => {
-  const division = String(req.body?.division || '').trim();
-  const order = (Array.isArray(req.body?.order) ? req.body.order : []).map(x => String(x).trim()).filter(Boolean);
-  if (!division || order.length < 2) throw new Error('Give the division and the finishing order of the tied teams.');
-  ensureDivision(req.user, division);
-  const id = `ct_${division.replace(/\W+/g, '-')}_${clock.now().getTime()}`;
-  await store.set('cointosses', id, { id, division, order, by: req.user.email, at: clock.now().toISOString() });
-  return { id, division, order };
-}));
-
-// ── Playoff brackets ──────────────────────────────────────────────────────────
-function ensureDivision(user, division) {
-  if (!auth.managesDivision(user, division)) { const e = new Error('You manage only your division.'); e.status = 403; throw e; }
-}
-// Seeds for a division: a director's saved override, else the standings order.
-async function seedsFor(division, finals) {
-  const override = await store.get('bracketseeds', division);
-  if (override?.order?.length) return override.order;
-  const cts = (await store.list('cointosses')).filter(c => c.division === division);
-  return standings(finals, { coinTosses: cts }).map(r => r.team);
-}
-app.post('/api/admin/bracket/seeds', auth.requireDirectorOrAdmin, h(async req => {
-  const division = String(req.body?.division || '').trim();
-  const order = (Array.isArray(req.body?.order) ? req.body.order : []).map(x => String(x).trim()).filter(Boolean);
-  if (!division || order.length < 2) throw new Error('Give the division and the seed order (team names, best first).');
-  ensureDivision(req.user, division);
-  await store.set('bracketseeds', division, { division, order, by: req.user.email, at: clock.now().toISOString() });
-  return { division, order };
-}));
-app.get('/api/admin/bracket', auth.requireDirectorOrAdmin, h(async req => {
-  const division = String(req.query.division || '').trim();
-  if (!division) throw new Error('Which division?');
-  ensureDivision(req.user, division);
-  const finals = (await store.list('games')).filter(g => g.division === division && g.score?.status === 'final' && G.isLive(g));
-  const seeds = await seedsFor(division, finals);
-  const format = brackets.formatFor(division);
-  if (seeds.length < 2 || (format === 'double' && seeds.length !== 6)) {
-    return { division, format, seeds, matches: [], champion: null, ready: false, note: format === 'double' ? 'Majors needs exactly 6 seeded teams.' : 'Not enough teams seeded yet.' };
-  }
-  const b = brackets.buildBracket(division, seeds);
-  brackets.advanceFromGames(b, finals);
-  return { division, format: b.format, seeds, matches: brackets.withTeams(b), champion: brackets.champion(b), complete: brackets.isComplete(b), ready: true };
-}));
-
 // ── Admins and division directors ────────────────────────────────────────────
 const A = auth.requireAdmin;
 const DA = auth.requireDirectorOrAdmin;
@@ -277,7 +160,6 @@ app.get('/api/admin/overview', DA, h(async req => {
       makeupOf: g.makeupOf || null, madeUpBy: g.madeUpBy || null, rainout: g.rainout || null,
       patchedStatus: g.patchedStatus, patchedNote: g.patchedNote, patchedMoved: !!g.patchedMoved,
       past: new Date(g.start) <= now,
-      score: scores.scoreView(g),
       slots: g.slots ? Object.fromEntries(G.SLOTS.map(k => [k, { ...g.slots[k], name: g.slots[k].umpireId ? dir.get(g.slots[k].umpireId) || g.slots[k].umpireId : null }])) : null,
       history: (g.history || []).slice(-12)
     };
@@ -297,7 +179,6 @@ app.get('/api/admin/overview', DA, h(async req => {
     lastRun, jobs: jobState || {}, today: etDateKey(now), scope: isAdmin ? 'all' : (req.user.director?.divisions || []),
     counts: {
       approvals: isAdmin ? ppl.filter(p => p.registered && p.umpire && !p.umpire.approved).length : 0,
-      coaches: isAdmin ? ppl.filter(p => p.registered && p.coach?.pending).length : 0,
       unconfirmed,
       open: scoped.filter(g => g.track === 'student' && g.status !== 'cancelled' && !g.past && g.coverage !== 'Covered').length
     }
@@ -305,18 +186,10 @@ app.get('/api/admin/overview', DA, h(async req => {
 }));
 
 app.post('/api/admin/roster/umpires', A, h(async req => people.importUmpires(typeof req.body === 'string' ? req.body : req.body.csv)));
-app.post('/api/admin/roster/coaches', A, h(async req => people.importCoaches(typeof req.body === 'string' ? req.body : req.body.csv)));
-app.post('/api/admin/roster/players', A, h(async req => {
-  const roster = require('./lib/roster');
-  const b = typeof req.body === 'string' ? { csv: req.body } : (req.body || {});
-  return roster.importPlayers(b.csv, { season: b.season, seasonYear: b.seasonYear });
-}));
-app.get('/api/admin/players', A, h(async () => ({ players: (await store.list('players')).sort((a, b) => (a.team + a.name).localeCompare(b.team + b.name)) })));
+app.post('/api/admin/roster/teams', A, h(async req => require('./lib/teams').importTeams(typeof req.body === 'string' ? req.body : req.body.csv)));
 app.get('/api/admin/teams', A, h(async () => {
   const { DIVISIONS } = require('./lib/teams');
-  const ppl = new Map((await store.list('people')).map(p => [p.email, p.name]));
-  const teams = (await store.list('teams')).sort((a, b) => (a.division + a.name).localeCompare(b.division + b.name))
-    .map(t => ({ ...t, headCoach: t.headCoachEmail ? ppl.get(t.headCoachEmail) || t.headCoachEmail : null }));
+  const teams = (await store.list('teams')).sort((a, b) => (a.division + a.name).localeCompare(b.division + b.name));
   return { teams, divisions: DIVISIONS };
 }));
 
@@ -327,9 +200,7 @@ app.post('/api/admin/people', A, h(async req => {
   if (await store.get('people', email)) throw new Error('That email is already in the list.');
   const p = { email, name: String(b.name || '').trim(), mobile: String(b.mobile || '').trim(), registered: false, pinHash: null, createdAt: clock.now().toISOString(), umpire: null, coach: null };
   if (b.role === 'umpire') p.umpire = { onRoster: true, approved: true, active: true, plateQualified: !!b.plateQualified, parentName: b.parentName || '', parentEmail: auth.normEmail(b.parentEmail), parentMobile: b.parentMobile || '', venmo: b.venmo || '' };
-  if (b.role === 'coach') p.coach = { onRoster: true, pending: false, teams: b.team ? [{ team: b.team, division: b.division || '' }] : [] };
   if (b.role === 'director') p.director = { divisions: cleanDivisions(b.divisions || (b.division ? [b.division] : [])) };
-  if (b.role === 'snack') p.snack = true;
   await store.set('people', email, p);
 }));
 
@@ -353,17 +224,11 @@ app.put('/api/admin/people/:email', A, h(async req => {
     for (const k of ['approved', 'plateQualified', 'active']) if (k in b.umpire) p.umpire[k] = !!b.umpire[k];
     for (const k of ['parentName', 'parentEmail', 'parentMobile', 'venmo']) if (k in b.umpire) p.umpire[k] = String(b.umpire[k]).trim();
   }
-  if (b.coach) {
-    p.coach = p.coach || { onRoster: true, teams: [] };
-    if (Array.isArray(b.coach.teams)) p.coach.teams = b.coach.teams.filter(t => t.team).map(t => ({ team: String(t.team).trim(), division: String(t.division || '').trim() }));
-    p.coach.pending = false;
-  }
   // Grant, change or clear division-director status. An empty list removes it.
   if (b.director !== undefined) {
     const divisions = cleanDivisions(b.director?.divisions ?? b.director ?? []);
     p.director = divisions.length ? { divisions } : null;
   }
-  if (b.snack !== undefined) p.snack = !!b.snack;
   await store.set('people', email, p);
 }));
 
@@ -426,41 +291,29 @@ app.post('/api/admin/games/:id/urgent', DA, h(async req => {
   await G.urgentOpening(req.user.email, req.params.id, req.body.slot);
 }));
 app.post('/api/admin/games/:id/patched', A, h(async req => { await G.setPatched(req.user.email, req.params.id, req.body.status, req.body.note); }));
-app.post('/api/admin/games/:id/confirm', A, h(async req => { await coach.confirmGame(req.user, req.params.id, req.body.results); }));
-app.post('/api/admin/swaps/:id/cancel', A, h(async req => { await G.cancelSwap(req.user.email, req.params.id, { admin: true }); }));
-
-// ── Scores (director / admin side) ────────────────────────────────────────────
-async function managedGame(req) {
+app.post('/api/admin/games/:id/confirm', DA, h(async req => {
   const g = await store.get('games', req.params.id);
   if (!g) throw new Error('Game not found.');
   ensureManages(req.user, g);
-  return g;
-}
-app.post('/api/admin/games/:id/score/enter', DA, h(async req => { await managedGame(req); return scores.scoreView(await scores.enterScore(req.user, req.params.id, req.body, { asDirector: true })); }));
-app.post('/api/admin/games/:id/score/settle', DA, h(async req => { await managedGame(req); return scores.scoreView(await scores.settleScore(req.user, req.params.id, req.body)); }));
-app.post('/api/admin/games/:id/score/approve', DA, h(async req => { await managedGame(req); return scores.scoreView(await scores.approveScore(req.user, req.params.id)); }));
-app.post('/api/admin/games/:id/score/forfeit', DA, h(async req => { await managedGame(req); return scores.scoreView(await scores.forfeitScore(req.user, req.params.id, req.body.winner)); }));
-app.post('/api/admin/games/:id/score/entered-se', DA, h(async req => { await managedGame(req); await scores.markEnteredSE(req.user, req.params.id); }));
-app.get('/api/admin/enter-se', DA, h(async req => ({ list: await scores.enterSEList(req.user) })));
-
-// Pitch counts: a director/admin can log for a coach, and view a game's log.
-app.post('/api/admin/games/:id/pitches', DA, h(async req => { await managedGame(req); return pitchlog.logPitches(req.user, { ...req.body, gameId: req.params.id }, { asDirector: true }); }));
-app.get('/api/admin/games/:id/pitchlog', DA, h(async req => { await managedGame(req); return { log: await pitchlog.gameLog(req.params.id) }; }));
-// The director dashboard: active pitch-count problems in their division(s).
-app.get('/api/admin/pitching/violations', DA, h(async req => ({ violations: await pitchlog.violationsFor(req.user) })));
+  await confirmWorked.confirmGame(req.user, req.params.id, req.body.results);
+}));
+app.post('/api/admin/swaps/:id/cancel', A, h(async req => { await G.cancelSwap(req.user.email, req.params.id, { admin: true }); }));
 
 app.post('/api/admin/sync', A, h(async req => runSync({ by: req.user.email })));
 
-// ── Field closures and rainouts (board admins only) ───────────────────────────
-app.post('/api/admin/closures', A, h(async req => closures.closeFields(req.user, req.body || {})));
-app.post('/api/admin/closures/:id/reopen', A, h(async req => closures.reopen(req.user, req.params.id)));
-app.get('/api/admin/closures', A, h(async () => ({ closures: await closures.listClosures() })));
-
-// ── Snack Shack management (Snack Shack Director or admin) ─────────────────────
-const SM = auth.requireSnackManager;
-app.post('/api/admin/snack/shifts', SM, h(async req => snackshack.createShift(req.user, req.body || {})));
-app.post('/api/admin/snack/copy-week', SM, h(async req => snackshack.copyWeek(req.user, req.body?.fromMonday, req.body?.toMonday)));
-app.get('/api/admin/snack', SM, h(async () => ({ shifts: await snackshack.managerView() })));
+// ── Rainouts (light): per game, by a director of its division or an admin ──────
+app.post('/api/admin/games/:id/rainout', DA, h(async req => {
+  const g = await store.get('games', req.params.id);
+  if (!g) throw new Error('Game not found.');
+  ensureManages(req.user, g);
+  return closures.rainOutGame(req.user, req.params.id, req.body?.reason);
+}));
+app.post('/api/admin/games/:id/back-on', DA, h(async req => {
+  const g = await store.get('games', req.params.id);
+  if (!g) throw new Error('Game not found.');
+  ensureManages(req.user, g);
+  return closures.restoreGame(req.user, req.params.id);
+}));
 
 // Upload the schedule exported from SportsEngine HQ (CSV) or an .ics file.
 // Each upload replaces the last one and is synced right away; later uploads
@@ -512,7 +365,7 @@ app.get('/api/admin/selfcheck', A, h(async () => backup.selfCheck()));
 app.post('/api/admin/test/reset', A, h(async req => {
   if (!TEST_MODE) throw new Error('Reset is only available on the test copy.');
   const out = {};
-  for (const c of ['games', 'swaps', 'ratings', 'payouts', 'syncLog', 'syncRuns', 'outbox', 'uploads']) out[c] = await store.clear(c);
+  for (const c of ['games', 'swaps', 'payouts', 'syncLog', 'syncRuns', 'outbox', 'uploads']) out[c] = await store.clear(c);
   if (!req.body?.keepPeople) {
     const s = await getSettings();
     for (const p of await store.list('people')) if (!s.adminEmails.includes(p.email)) await store.del('people', p.email);
@@ -528,18 +381,6 @@ app.get('/api/admin/synclog', A, h(async () => {
     runs: runs.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30),
     changes: log.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 300)
   };
-}));
-
-app.get('/api/admin/ratings', A, h(async () => {
-  const dir = new Map((await store.list('people')).map(p => [p.email, p.name]));
-  const games = new Map((await store.list('games')).map(g => [g.id, g]));
-  const rows = await coach.ratingSummary();
-  for (const r of rows) for (const x of r.ratings) {
-    x.coachName = dir.get(x.coachId) || x.coachId;
-    const g = games.get(x.gameId);
-    x.game = g ? `${g.division} · ${g.away && g.home ? `${g.away} at ${g.home}` : g.summary} · ${etDateKey(g.start)}` : x.gameId;
-  }
-  return { rows };
 }));
 
 app.get('/api/admin/payouts/preview', A, h(async req => payouts.preview(req.query.end)));
@@ -569,8 +410,6 @@ function cronAuth(req, res, next) {
 app.post('/api/cron/sync', cronAuth, h(async () => runSync({ by: 'nightly' })));
 app.post('/api/cron/tick', cronAuth, h(async () => jobs.tick()));
 
-// The public, no-login Snack Shack page (sign-up and the emailed cancel link).
-app.get(['/snack-shack', '/snack/cancel'], (_req, res) => res.sendFile(path.join(__dirname, 'public', 'snack-shack.html')));
 app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 if (require.main === module) {

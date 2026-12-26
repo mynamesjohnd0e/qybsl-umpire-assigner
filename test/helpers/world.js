@@ -1,16 +1,16 @@
 // Builds the standard test world: one admin, three roster umpires (Alice is
 // plate-qualified, Bob is not, Dan is), one walk-in umpire pending approval,
-// two coaches, and a synced iCal schedule with a game for each situation the
-// tests need. This is the shared fixture the API tests set up in beforeEach, so
-// every test starts from the same known league and one failing test never hides
-// the next.
+// a teams-and-divisions list, and a synced iCal schedule with a game for each
+// situation the tests need. This is the shared fixture the API tests set up in
+// beforeEach, so every test starts from the same known league and one failing
+// test never hides the next.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { icsBuilder } = require('./feeds');
 
 // The schedule, two weeks out. Summaries are shaped exactly like SportsEngine's
-// so the sorting rules and the coach-list fallback both get exercised.
+// so the sorting rules and the teams-list fallback both get exercised.
 function standardEvents(at) {
   return [
     { uid: 'e1@se', summary: 'Farm 8: Red Sox vs. Yankees', start: at(1, 17, 30), end: at(1, 19, 30) },
@@ -19,7 +19,7 @@ function standardEvents(at) {
     { uid: 'e4@se', summary: 'Majors: Quincy Police vs Forepoint', start: at(1, 17, 30), end: at(1, 19, 30), loc: 'Quarry Hills Field C' },
     { uid: 'e5@se', summary: 'T-Ball: Bees vs Ants', start: at(5, 8), end: at(5, 9) },
     { uid: 'e6@se', summary: 'Mystery Game', start: at(5, 10), end: at(5, 12) },
-    { uid: 'e7@se', summary: 'Pirates vs Giants', start: at(4, 17, 30), end: at(4, 19, 30) }, // division only via coach list
+    { uid: 'e7@se', summary: 'Pirates vs Giants', start: at(4, 17, 30), end: at(4, 19, 30) }, // division only via teams list
     { uid: 'e8@se', summary: '9A: Quincy 9A vs Braintree', start: at(6, 10), end: at(6, 12) },
     { uid: 'e9@se', summary: '11B: Quincy 11B vs Milton', start: at(6, 12), end: at(6, 14) }
   ];
@@ -51,8 +51,8 @@ async function buildWorld(app, opts = {}) {
     'Alice Ump,alice@x.test,6175550001,Pat Ump,pat@x.test,6175550002,@alice,yes\n' +
     'Bob Ump,bob@x.test,6175550003,Sam Ump,sam@x.test,6175550004,@bob,no\n' +
     'Dan Ump,dan@x.test,6175550005,Lee Ump,lee@x.test,6175550006,@dan,yes\n');
-  await ok('john', 'POST', '/api/admin/roster/coaches',
-    'name,email,mobile,team,division\nCoach Red,red@x.test,6175550101,Red Sox,Farm 8\nCoach Yank,yank@x.test,6175550102,Yankees,Farm 8\nCoach Pirate,pirate@x.test,,Pirates,Farm 9\n');
+  await ok('john', 'POST', '/api/admin/roster/teams',
+    'team,division\nRed Sox,Farm 8\nYankees,Farm 8\nPirates,Farm 9\n');
 
   const sync = await ok('john', 'POST', '/api/admin/sync');
 

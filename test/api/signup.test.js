@@ -54,12 +54,14 @@ test('you cannot sign up twice, and a wrong PIN is refused', async () => {
   assert.strictEqual(ok.me.email, 'alice@x.test');
 });
 
-test('a coach on the roster is auto-linked to their team; a walk-in is pending', async () => {
+test('a division director must be set up by an admin before they can sign up', async () => {
   const { ok } = app;
   await ok('john', 'POST', '/api/auth/signup', { role: 'admin', email: 'john@qybsl.test', pin: '4321', name: 'John' });
-  await ok('john', 'POST', '/api/admin/roster/coaches', 'name,email,team,division\nCoach Red,red@x.test,Red Sox,Farm 8\n');
-  const red = await ok('red', 'POST', '/api/auth/signup', { role: 'coach', email: 'red@x.test', pin: '2222', name: 'Coach Red' });
-  assert.strictEqual(red.me.coach.teams[0].team, 'Red Sox');
-  const walk = await ok('walk', 'POST', '/api/auth/signup', { role: 'coach', email: 'walk@x.test', pin: '2222', name: 'Walk In' });
-  assert.strictEqual(walk.me.coach.pending, true);
+  // Not added yet: signing up as a director is refused.
+  await app.fails(/not set up as a division director/, 'dee', 'POST', '/api/auth/signup',
+    { role: 'director', email: 'dee@x.test', pin: '2222', name: 'Dee Dir' });
+  // Once an admin adds them for a division, they can sign up and it sticks.
+  await ok('john', 'POST', '/api/admin/people', { role: 'director', email: 'dee@x.test', name: 'Dee Dir', division: 'Farm 8' });
+  const dee = await ok('dee', 'POST', '/api/auth/signup', { role: 'director', email: 'dee@x.test', pin: '2222', name: 'Dee Dir' });
+  assert.deepStrictEqual(dee.me.director.divisions, ['Farm 8']);
 });

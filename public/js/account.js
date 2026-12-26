@@ -5,7 +5,7 @@ import { renderShell } from './nav.js';
 // ── Account ──────────────────────────────────────────────────────────────────
 function viewAccount(main) {
   const m = S.me, u = m.umpire;
-  main.innerHTML = `<h2>My account</h2><p class="sub">${esc(m.email)}${m.isAdmin ? ' · board admin' : ''}${u ? ` · umpire${u.plateQualified ? ' (plate + field)' : ' (field)'}` : ''}${m.coach ? ` · coach${m.coach.teams.length ? `: ${m.coach.teams.map(t => esc(t.team)).join(', ')}` : ''}` : ''}</p>
+  main.innerHTML = `<h2>My account</h2><p class="sub">${esc(m.email)}${m.isAdmin ? ' · board admin' : ''}${u ? ` · umpire${u.plateQualified ? ' (plate + field)' : ' (field)'}` : ''}</p>
     <form id="acct" class="form">
       <div class="grid2"><label>Name<input name="name" value="${esc(m.name)}"></label><label>Mobile<input name="mobile" value="${esc(m.mobile || '')}"></label></div>
       ${u ? `<fieldset><legend>Parent or guardian</legend><div class="grid2"><label>Name<input name="parentName" value="${esc(u.parentName || '')}"></label><label>Mobile<input name="parentMobile" value="${esc(u.parentMobile || '')}"></label></div>

@@ -80,11 +80,8 @@ test('a director cannot reach board-admin tools', async () => {
   const adminOnly = [
     ['PUT', '/api/admin/settings', {}],
     ['GET', '/api/admin/settings'],
-    ['GET', '/api/admin/ratings'],
     ['POST', '/api/admin/sync'],
     ['POST', '/api/admin/roster/umpires', 'name,email\nz,z@x.test'],
-    ['POST', '/api/admin/roster/players', { csv: 'name,number,birthdate,team\nK,1,2015-01-01,QCARE' }],
-    ['GET', '/api/admin/players'],
     ['GET', '/api/admin/teams'],
     ['GET', '/api/admin/payouts'],
     ['POST', '/api/admin/people', { email: 'z@x.test', name: 'Z' }],

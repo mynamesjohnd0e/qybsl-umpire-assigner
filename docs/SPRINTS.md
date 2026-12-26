@@ -3,7 +3,27 @@
 Source: "Sprints and testing" tab of the plan Claude Doc, Nov 9, 2026.
 Living copy: https://claude.ai/artifact/PXviRPquoZzbV8hhHMjSEb#df983b78-840e
 
-Ten sprints take League Operations from the umpire app to Opening Day 2027. Each sprint ships a working slice to the **test copy**, proven by tests that exercise real behavior, with a mutation-testing gate so a test that can't catch a broken rule doesn't count.
+> **Scope change (Dec 2026).** The app is being refocused on **umpire scheduling only**. The ten sprints below (the "beyond umpires" expansion) are **parked** — kept for reference, not current work. The current work is the **Slim-down** plan directly below. The testing standard in "How we test" still applies to everything we keep and change.
+
+## Slim-down to umpire-only (CURRENT, Dec 2026)
+
+Reverse the league-ops expansion in reviewable phases, each its own pull request, each leaving `npm test` green. Order is most self-contained first, so every removal is clean before the roles change underneath it. Decisions behind this are in `docs/PLAN.md` Part 1.
+
+| Phase | Status | Removes / changes | Main files |
+| --- | --- | --- | --- |
+| **S1 — Docs & scope** | ✅ done | Lock the umpire-only scope and the five decisions in the docs. No code. | `CLAUDE.md`, `docs/PLAN.md`, `docs/SPRINTS.md` |
+| **S2 — Snack Shack out** | ✅ done | Remove shifts, public sign-up, the snack role, nav, tests | `lib/snackshack.js`, `public/js/snack.js`, `public/snack-shack.html`, snack routes |
+| **S3 — Pitch counts out** | ✅ done | Remove logging, the rules engine, eligibility, violations | `lib/pitching.js`, `lib/pitchlog.js`, `public/js/pitching.js`, pitch routes |
+| **S4 — Standings & brackets out** | ✅ done | Remove standings, tiebreakers, coin tosses, brackets, seeding | `lib/standings.js`, `lib/brackets.js`, `public/js/standings.js` |
+| **S5 — Scores out** | ✅ done | Remove score entry, disputes, other-town approvals, "enter in SE" | `lib/scores.js`, `public/js/scores.js`, score routes |
+| **S6 — Rosters/players out** | ✅ done | Remove roster upload, players, league ages; keep team names for games | `lib/roster.js`, player routes, roster UI in `public/js/data.js` |
+| **S7 — Coaches out** | ✅ done | Drop the coach role; move "confirm worked" to the division director; drop ratings | `lib/coach.js` → `lib/confirm.js`, `public/js/coach.js`, `lib/people.js`, `lib/auth.js` |
+| **S8 — Rainouts trimmed** | ✅ done | Reduce to "game off → take umpires off it & notify"; remove the field-closure UI (now per-game rainout / back-on) | `lib/closures.js`, `public/js/closures.js` |
+| **S9 — Simulator & cleanup** | ✅ done | Remove the simulator; trim Settings; rebuild the dress-rehearsal walk as umpire-only (`test/api/e2e-umpire-season.test.js`); refresh demo seed; update `FRONTEND.md`; trim `planted-bugs.js`; set mutation gates on the umpire rules | `lib/simulator.js`, `test/helpers/league2027.js`, `scripts/*-seed.js`, `stryker.*.conf.json` |
+
+Each phase: remove the feature and its routes and front-end, delete or rewrite its tests (don't leave dead tests), update the dress-rehearsal dataset and walk so they still run, and keep the umpire tests passing. The "Definition of done" at the bottom still holds for the umpire code we keep.
+
+**Where the slim-down landed (Dec 2026):** all nine phases are complete on one branch. `npm test` is green (148 passing, 1 skipped), and `npm run planted-bugs` catches all 14 remaining planted bugs. The app is back to umpire scheduling only: umpire sign-ups/swaps/urgent openings, patched-division tracking, schedule import, reminders, director confirm-worked, biweekly payouts, light per-game rainouts, messages, teams (name + division), settings and backup.
 
 ## How we test
 
@@ -25,7 +45,9 @@ A test counts only if it would fail when the rule it covers is broken.
 - **Concurrency against Firestore:** integration tests run against the Firestore emulator.
 - **Every bug becomes a failing test first.**
 
-## Calendar
+## Parked: the league-ops sprints (0–10)
+
+> **Parked (Dec 2026).** The calendar and sprints below built the "beyond umpires" expansion. They are kept for reference and are **not** current work — see "Slim-down" above. The features they shipped are the ones being removed.
 
 | Sprint | Dates | Ships to the test copy | Demo |
 | --- | --- | --- | --- |

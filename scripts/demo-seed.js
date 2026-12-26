@@ -1,8 +1,8 @@
-// Builds a local demo: sample umpires, coaches and a fake SportsEngine feed.
+// Builds a local demo: sample umpires, a teams list and a fake SportsEngine feed.
 // Usage: LOCAL_DB_FILE=./data/demo.json node scripts/demo-seed.js
 // Then: LOCAL_DB_FILE=./data/demo.json ADMIN_EMAILS=john@demo.test npm start
 // Sign in as john@demo.test / 1234 (admin), alice@demo.test / 1111 (umpire),
-// coach.red@demo.test / 2222 (coach).
+// farm8@demo.test / 2222 (Farm 8 division director).
 const fs = require('fs');
 const path = require('path');
 process.env.NOTIFY_DRY = '1';
@@ -48,8 +48,8 @@ const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-TIMEZONE:America/New_York',
   const umps = [['Alice Murphy', 'yes'], ['Ben Carter', 'no'], ['Chloe Nguyen', 'yes'], ['Danny Walsh', 'no'], ['Ella Brooks', 'yes'], ['Finn O\'Brien', 'no'], ['Grace Lee', 'no'], ['Henry Chen', 'yes']];
   await call('john', 'POST', '/api/admin/roster/umpires', { csv: 'name,email,mobile,parent_name,parent_email,parent_mobile,venmo,plate_qualified\n' +
     umps.map(([nm, pq], i) => `${nm},${nm.split(' ')[0].toLowerCase()}@demo.test,617555${String(1000 + i)},Parent ${nm.split(' ')[1]},parent${i}@demo.test,617555${2000 + i},@${nm.split(' ')[0].toLowerCase()},${pq}`).join('\n') });
-  await call('john', 'POST', '/api/admin/roster/coaches', { csv: 'name,email,mobile,team,division\n' +
-    teams8.map((t, i) => `Coach ${i + 1},${i === 0 ? 'coach.red' : 'c8_' + i}@demo.test,,${t},Farm 8`).join('\n') + '\n' + teams9.map((t, i) => `Coach9 ${i + 1},c9_${i}@demo.test,,${t},Farm 9`).join('\n') });
+  await call('john', 'POST', '/api/admin/roster/teams', { csv: 'team,division\n' +
+    teams8.map(t => `${t},Farm 8`).join('\n') + '\n' + teams9.map(t => `${t},Farm 9`).join('\n') });
   await call('john', 'POST', '/api/admin/sync');
   // Umpires sign up and take games.
   for (const [nm] of umps.slice(0, 6)) {
@@ -67,12 +67,14 @@ const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-TIMEZONE:America/New_York',
   await call('ben@demo.test', 'POST', '/api/umpire/swap', { gameId: farm[6].id, slot: 'field' });
   const maj = ov.games.find(g => g.track === 'patched');
   await call('john', 'POST', `/api/admin/games/${maj.id}/patched`, { status: 'Confirmed', note: 'Two from the assignor' });
-  // A game from yesterday for the coach to confirm.
+  // A game from yesterday for the division director to confirm who worked.
   const y = new Date(Date.now() - 26 * 3600e3).toISOString();
   const { id: past } = await call('john', 'POST', '/api/admin/games', { start: y, division: 'Farm 8', home: 'Quincy Police', away: 'Colonial Federal', field: 'Quarry Hills Field A' });
   await call('john', 'POST', `/api/admin/games/${past}/assign`, { slot: 'plate', umpireId: 'alice@demo.test', force: true });
   await call('john', 'POST', `/api/admin/games/${past}/assign`, { slot: 'field', umpireId: 'danny@demo.test', force: true });
-  await call('coach.red@demo.test', 'POST', '/api/auth/signup', { role: 'coach', email: 'coach.red@demo.test', pin: '2222', name: 'Mike Sullivan' });
+  // A Farm 8 division director, who can sign in and confirm the game above.
+  await call('john', 'POST', '/api/admin/people', { role: 'director', email: 'farm8@demo.test', name: 'Mike Sullivan', division: 'Farm 8' });
+  await call('farm8@demo.test', 'POST', '/api/auth/signup', { role: 'director', email: 'farm8@demo.test', pin: '2222', name: 'Mike Sullivan' });
   // Move one game to show the reconfirm flow.
   fs.writeFileSync(feedPath, ics.replace(events[0].start, stamp(0, 18, 30)));
   await call('john', 'POST', '/api/admin/sync');

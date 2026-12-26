@@ -1,46 +1,18 @@
-// Admin data & go-live screens: teams + player rosters (with league ages), and
+// Admin data & go-live screens: teams (from the schedule), and
 // backup / health-check / restore.
 import { $, esc, S, api, toast, modal, confirmBox, fmtStamp } from './core.js';
 
-const normTeam = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
-// ── Teams & players ───────────────────────────────────────────────────────────
+// ── Teams ─────────────────────────────────────────────────────────────────────
 async function viewTeams(main) {
-  const [t, pl, st] = await Promise.all([api('GET', '/api/admin/teams'), api('GET', '/api/admin/players'), api('GET', '/api/admin/settings')]);
-  const byTeam = {};
-  (pl.players || []).forEach(p => { (byTeam[normTeam(p.team)] || (byTeam[normTeam(p.team)] = [])).push(p); });
+  const t = await api('GET', '/api/admin/teams');
   const teamsByDiv = {};
   (t.teams || []).forEach(tm => { (teamsByDiv[tm.division] || (teamsByDiv[tm.division] = [])).push(tm); });
   const divs = (t.divisions || []).filter(d => teamsByDiv[d]);
-  const seasonYear = st.seasonYear || (new Date().getFullYear() + 1);
-  main.innerHTML = `<div class="spread"><div><h2>Teams &amp; players</h2><p class="sub">Teams come from the schedule. Upload Minors and Majors rosters to get league ages — birthdates are used only to compute the age, then discarded.</p></div><button class="btn sm" id="roster-up">Upload roster</button></div>
-    <div id="roster-out"></div>
-    ${(t.teams && t.teams.length) ? divs.map(d => `<h3>${esc(d)}</h3>${teamsByDiv[d].map(tm => teamCard(tm, byTeam[normTeam(tm.name)] || [])).join('')}`).join('') : '<div class="empty">No teams yet. Upload a schedule under Schedule sync.</div>'}`;
-  $('#roster-up').onclick = () => rosterModal(main, seasonYear);
+  main.innerHTML = `<div class="spread"><div><h2>Teams</h2><p class="sub">Teams come from the schedule — these are the names umpires sign up against.</p></div></div>
+    ${(t.teams && t.teams.length) ? divs.map(d => `<h3>${esc(d)}</h3>${teamsByDiv[d].map(teamCard).join('')}`).join('') : '<div class="empty">No teams yet. Upload a schedule under Schedule sync.</div>'}`;
 }
-function teamCard(tm, players) {
-  const sorted = players.slice().sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="scrow static" style="flex-direction:column;align-items:stretch;gap:6px">
-    <div class="spread"><span class="scrow-main"><b>${esc(tm.name)}</b><span class="small muted block">${tm.headCoach ? `Coach: ${esc(tm.headCoach)}` : 'No head coach linked'}</span></span><span class="badge b-gray">${players.length} player${players.length === 1 ? '' : 's'}</span></div>
-    ${players.length ? `<div class="tbl-wrap"><table><tr><th class="num">#</th><th>Player</th><th class="num">League age</th></tr>${sorted.map(p => `<tr><td class="num">${p.number ? esc(p.number) : '—'}</td><td>${esc(p.name)}</td><td class="num">${p.leagueAge != null ? esc(p.leagueAge) : '—'}</td></tr>`).join('')}</table></div>` : ''}
-  </div>`;
-}
-function rosterModal(main, seasonYear) {
-  modal('Upload a player roster', `<p class="small muted">Paste the SportsEngine roster export (CSV: name, number, birthdate, team, division), or choose the file. Birthdates become league ages and are then discarded.</p>
-    <input type="file" id="roster-file" accept=".csv,text/csv">
-    <textarea name="csv" placeholder="…or paste the CSV here" style="min-height:90px"></textarea>
-    <label>Season year (for the April 30 league-age cutoff)<input name="seasonYear" type="number" value="${esc(seasonYear)}"></label>`, async v => {
-    const file = document.getElementById('roster-file').files[0];
-    const csv = file ? await file.text() : v.csv;
-    if (!csv || !csv.trim()) { toast('Choose a file or paste the CSV.', true); return false; }
-    const r = await api('POST', '/api/admin/roster/players', { csv, seasonYear: Number(v.seasonYear) });
-    toast(`Roster: ${r.added} added, ${r.updated} updated.`);
-    await viewTeams(main);
-    const out = $('#roster-out');
-    if (out) out.innerHTML = `<div class="note good"><b>Roster uploaded.</b> ${r.added} added, ${r.updated} updated${r.restored ? `, ${r.restored} restored` : ''}. League ages were computed and the birthdates discarded — no birthdate is stored.
-      ${r.skipped && r.skipped.length ? `<div class="small mt"><b>Skipped (fix and re-upload):</b> ${r.skipped.map(esc).join('; ')}</div>` : ''}
-      ${r.missing && r.missing.length ? `<div class="small mt"><b>Not in this upload (kept, not deleted):</b> ${r.missing.map(esc).join(', ')}</div>` : ''}</div>`;
-  }, { submitLabel: 'Upload roster' });
+function teamCard(tm) {
+  return `<div class="scrow static"><span class="scrow-main"><b>${esc(tm.name)}</b> <span class="small muted">${esc(tm.division || '')}</span></span></div>`;
 }
 
 // ── Backup, health check and restore ──────────────────────────────────────────

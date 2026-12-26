@@ -1,7 +1,54 @@
-# League Operations – Product Plan
+# Product Plan
 
-Source: "QYBSL League App — Plan Beyond Umpires" Claude Doc (Plan tab), decisions as of Nov 9, 2026.
 Living copy: https://claude.ai/artifact/PXviRPquoZzbV8hhHMjSEb
+
+---
+
+# Part 1 — Umpire-only scope (CURRENT, Dec 2026)
+
+**Decision (Dec 2026):** refocus the app on **umpire scheduling only** and remove the league-ops features it had grown. Part 2 below is the parked league-ops plan, kept so it can be revived. Where the two disagree, Part 1 wins.
+
+## What the app is
+
+One job: get the right umpire to every game, remind everyone, confirm who worked, and pay them. It imports the schedule from SportsEngine, handles two umpire tracks (Farm student sign-up; patched divisions tracked), sends reminders, confirms worked, and runs biweekly payouts.
+
+**Divisions:** Farm 8, Farm 9, Minors, Majors, Babe Ruth. **SportsEngine stays the master** for registration, rosters, schedule and the public site; the app reads schedule exports and never writes back.
+
+## Scope: what stays, what goes
+
+| Keep | Remove |
+| --- | --- |
+| Sign-in (email + PIN), umpire & staff lists | Score entry, disputes, "enter in SE" |
+| Schedule import (SportsEngine CSV / iCal), moved/cancelled reconcile | Standings & tiebreakers |
+| Assignment engine: sign-ups, swaps, urgent openings, admin assign, patched assignor status | Playoff brackets |
+| Reminders & reconfirm | Pitch counts & eligibility |
+| Email + text (parents copied on umpire messages) | Player rosters & league ages |
+| Confirm worked → biweekly payouts | Snack Shack staffing |
+| Settings, storage, clock, backup | Season simulator |
+
+## The five scope decisions (approved by John, Dec 2026)
+
+1. **Rainouts:** keep a light version — when a game is off, take assigned umpires off it and notify them (parents copied); no pay for it. Remove the field-closure UI and the score/standings/pitch effects.
+2. **Coaches:** drop the coach role entirely. The division director confirms whether the umpire worked. Removes a whole login type and the coach screens.
+3. **Division directors:** keep the per-division director role (the patched divisions are director-tracked). Revisit only if QYBSL moves to one central assignor.
+4. **Payouts:** keep. "Confirm worked → get paid" is why umpires keep using the app.
+5. **Umpire ratings:** drop for v1 (they depended on coaches). Easy to add back later.
+
+## Roles (umpire-only)
+
+| Role | Can do |
+| --- | --- |
+| Umpire Director / Admin | Import schedule, assign & fill openings, run payouts, manage umpires, confirm worked, call light rainouts |
+| Division director | Within their division: assign umpires, post urgent openings, track patched assignor status, confirm worked |
+| Umpire (student; parent copied) | Sign up for games, post/take swaps, get reminders, get paid |
+
+The visual proposal (architecture + lifecycle) is the "Umpire-only scheduler" artifact. The carve-out phases are in `docs/SPRINTS.md` ("Slim-down").
+
+---
+
+# Part 2 — Parked: League Operations plan
+
+> **Parked (Dec 2026).** Everything below was the "beyond umpires" expansion. It is **not** the current scope — it is kept for reference and possible revival. Source: "QYBSL League App — Plan Beyond Umpires" Claude Doc (Plan tab), decisions as of Nov 9, 2026.
 
 ## Overview
 

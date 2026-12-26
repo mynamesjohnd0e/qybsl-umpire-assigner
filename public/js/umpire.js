@@ -116,10 +116,10 @@ async function viewPay(main) {
   const owed = d.pay.filter(p => p.status.startsWith('Confirmed')).reduce((t, p) => t + p.amount, 0);
   const paid = d.pay.filter(p => p.status === 'Paid').reduce((t, p) => t + p.amount, 0);
   main.innerHTML = `<h2>My pay</h2>
-    <p class="sub">${money(d.payRate)} per game, paid by Venmo every two weeks once a coach confirms you worked the game.</p>
+    <p class="sub">${money(d.payRate)} per game, paid by Venmo every two weeks once the division director confirms you worked the game.</p>
     <div class="stats"><div class="stat"><div class="n">${money(paid)}</div><div class="l">Paid so far</div></div>
       <div class="stat"><div class="n">${money(owed)}</div><div class="l">Coming in the next payout</div></div>
-      <div class="stat"><div class="n">${d.pay.filter(p => p.status.startsWith('Waiting')).length}</div><div class="l">Waiting on a coach</div></div></div>
+      <div class="stat"><div class="n">${d.pay.filter(p => p.status.startsWith('Waiting')).length}</div><div class="l">Waiting on the director</div></div></div>
     ${d.pay.length ? `<div class="tbl-wrap"><table><tr><th>Game</th><th>Spot</th><th>Status</th><th class="num">Amount</th></tr>
       ${d.pay.map(p => `<tr><td>${esc(p.when)}<div class="small muted">${esc(p.division)}</div></td><td>${LABEL[p.slot]}</td>
         <td><span class="badge ${p.status === 'Paid' ? 'b-green' : p.status.startsWith('Confirmed') ? 'b-blue' : p.status.startsWith('Marked') ? 'b-red' : 'b-gray'}">${esc(p.status)}</span>${p.paidAt ? `<div class="small muted">${fmtStamp(p.paidAt)}</div>` : ''}</td>

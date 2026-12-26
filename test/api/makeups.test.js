@@ -4,7 +4,6 @@
 const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert');
 const H = require('../helpers');
-const { etDateKey } = require('../../lib/time');
 H.setupEnv();
 
 let app;
@@ -27,8 +26,8 @@ test('a makeup attaches to its rained-out original and carries the umpire with a
   const original = ov.games.find(g => g.field === 'Quarry Hills - Field B');
   await app.ok('john', 'POST', `/api/admin/games/${original.id}/assign`, { slot: 'field', umpireId: 'amy@x.test', force: true });
 
-  // Rain the original out (its field, its day) — the umpire stays assigned.
-  await app.ok('john', 'POST', '/api/admin/closures', { fields: ['Field B'], date: etDateKey(original.start), reason: 'rain' });
+  // Rain the original out — the umpire stays assigned.
+  await app.ok('john', 'POST', `/api/admin/games/${original.id}/rainout`, { reason: 'rain' });
   assert.strictEqual((await overview()).games.find(g => g.id === original.id).status, 'rainout');
 
   // Upload the makeup: same teams, a week later, with the original gone from the feed.
